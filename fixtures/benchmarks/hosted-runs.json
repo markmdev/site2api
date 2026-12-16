@@ -1,0 +1,28 @@
+{
+  "generatedAt": "2026-12-16T20:01:00Z",
+  "deploymentUrl": "https://site2api.markmorgan-dev.workers.dev",
+  "workerVersionId": "2a936881-115e-4298-8024-3de5b4d336eb",
+  "source": "Signed-out HTTPS POST /api/run calls from Europe/Paris to deployed Cloudflare Worker",
+  "summary": {
+    "usaspendingPassed": 10,
+    "usaspendingTotal": 10,
+    "usaspendingMedianWallMs": 975,
+    "usaspendingMedianWorkerMs": 797,
+    "cratesPassed": 2,
+    "cratesTotal": 2
+  },
+  "runs": [
+    { "run": 1, "workflowId": "usaspending-top-contract", "input": { "keyword": "NASA" }, "httpStatus": 200, "wallMs": 952, "workerMs": 835, "output": { "piid": "NNM07AB03C", "potentialAwardAmount": 10747265866 }, "matchedBrowser": true },
+    { "run": 2, "workflowId": "usaspending-top-contract", "input": { "keyword": "SpaceX" }, "httpStatus": 200, "wallMs": 1918, "workerMs": 759, "output": { "piid": "NNK17MA01T", "potentialAwardAmount": 4085630071 }, "matchedBrowser": true },
+    { "run": 3, "workflowId": "usaspending-top-contract", "input": { "keyword": "Lockheed" }, "httpStatus": 200, "wallMs": 857, "workerMs": 734, "output": { "piid": "DEAC0494AL85000", "potentialAwardAmount": 48204417151.89 }, "matchedBrowser": true },
+    { "run": 4, "workflowId": "usaspending-top-contract", "input": { "keyword": "NASA" }, "httpStatus": 200, "wallMs": 998, "workerMs": 883, "output": { "piid": "NNM07AB03C", "potentialAwardAmount": 10747265866 }, "matchedBrowser": true },
+    { "run": 5, "workflowId": "usaspending-top-contract", "input": { "keyword": "SpaceX" }, "httpStatus": 200, "wallMs": 847, "workerMs": 655, "output": { "piid": "NNK17MA01T", "potentialAwardAmount": 4085630071 }, "matchedBrowser": true },
+    { "run": 6, "workflowId": "usaspending-top-contract", "input": { "keyword": "Lockheed" }, "httpStatus": 200, "wallMs": 860, "workerMs": 628, "output": { "piid": "DEAC0494AL85000", "potentialAwardAmount": 48204417151.89 }, "matchedBrowser": true },
+    { "run": 7, "workflowId": "usaspending-top-contract", "input": { "keyword": "NASA" }, "httpStatus": 200, "wallMs": 1836, "workerMs": 1702, "output": { "piid": "NNM07AB03C", "potentialAwardAmount": 10747265866 }, "matchedBrowser": true },
+    { "run": 8, "workflowId": "usaspending-top-contract", "input": { "keyword": "SpaceX" }, "httpStatus": 200, "wallMs": 1204, "workerMs": 990, "output": { "piid": "NNK17MA01T", "potentialAwardAmount": 4085630071 }, "matchedBrowser": true },
+    { "run": 9, "workflowId": "usaspending-top-contract", "input": { "keyword": "Lockheed" }, "httpStatus": 200, "wallMs": 1190, "workerMs": 1041, "output": { "piid": "DEAC0494AL85000", "potentialAwardAmount": 48204417151.89 }, "matchedBrowser": true },
+    { "run": 10, "workflowId": "usaspending-top-contract", "input": { "keyword": "NASA" }, "httpStatus": 200, "wallMs": 761, "workerMs": 612, "output": { "piid": "NNM07AB03C", "potentialAwardAmount": 10747265866 }, "matchedBrowser": true },
+    { "run": 11, "workflowId": "crates-package-detail", "input": { "query": "serde" }, "httpStatus": 200, "wallMs": 1737, "workerMs": 1252, "output": { "crate": "serde", "versionCount": 317 }, "matchedBrowser": true },
+    { "run": 12, "workflowId": "crates-package-detail", "input": { "query": "clap" }, "httpStatus": 200, "wallMs": 1402, "workerMs": 1251, "output": { "crate": "clap", "versionCount": 465 }, "matchedBrowser": true }
+  ]
+}

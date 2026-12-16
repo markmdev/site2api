@@ -1,16 +1,43 @@
 # Site2API
 
-Turn one recorded public website lookup into a typed function, a REST endpoint, and an MCP tool. For procurement teams, the included USAspending workflow finds the first contract by obligations and retrieves its **potential** award amount from the detail page. The same compiler also turns a crates.io search and detail visit into a crate version-count tool.
+Turn a recorded public website lookup into a typed function, a REST endpoint, and an MCP tool. Procurement engineers can find the top USAspending contract by obligations, then retrieve the **potential award amount** that appears on its detail page. The same compiler turns a crates.io search and detail visit into a package version-count tool.
 
-## Run it
+**Live:** [site2api.markmorgan-dev.workers.dev](https://site2api.markmorgan-dev.workers.dev). The hosted API has its own dated verification log. The Studio’s `/results` page separates hosted runs from local browser comparisons.
 
-Requires Node.js 22+ and npm. The compiler is also importable from browser/Worker TypeScript without Node built-ins.
+## Try the Studio
+
+1. Start with the dated NASA recording. Pick **SpaceX** and click **Run live** to run the two upstream calls.
+2. Compare the returned value and source link. The green badge means the exact input and output matched an independent browser recording; a new keyword is only shape-checked.
+3. Download **REST + MCP (.zip)**. The exported tool runs without a model, browser, or Site2API deployment.
+4. Try **Use my HAR** to compile and export locally. No upload or automatic execution. Try the crates.io capture or resolve a duplicate-ID binding before bringing your own recording.
+
+## Install the export
+
+Requires Node.js 22+ and npm. Unzip the archive, enter its directory, then:
 
 ```sh
 npm ci
 npm run typecheck
 npm test
-npm run test:live
+npm run start:rest
+curl --json '{"keyword":"NASA"}' http://127.0.0.1:8787/run
+```
+
+Run the `curl` command in another terminal. `GET /openapi.json` describes the contract. For Claude Desktop, use the JSON in the generated README or **Generated Code**, substituting your absolute paths. For Codex:
+
+```sh
+codex mcp add usaspending-top-contract -- node /absolute/path/to/project/node_modules/tsx/dist/cli.mjs /absolute/path/to/project/src/mcp.ts
+```
+
+This registers the `top_contract` stdio tool. The ZIP includes a lockfile, typed client, loopback REST server, MCP server, and generated contract tests.
+
+## Build and verify locally
+
+```sh
+npm ci
+npm run typecheck
+npm run build
+npm test
 npm run cli -- compile fixtures/har/usaspending-top-contract-nasa.har \
   --second-har fixtures/har/usaspending-top-contract-spacex.har \
   --selection fixtures/har/usaspending-top-contract.selection.json \
@@ -18,16 +45,20 @@ npm run cli -- compile fixtures/har/usaspending-top-contract-nasa.har \
 npm run cli -- verify dist/top-contract --input '{"keyword":"Lockheed"}' --live
 ```
 
-The ZIP contains installation instructions and its own lockfile, typed client, loopback REST server, OpenAPI document, MCP stdio tool, and contract tests. `npm test` runs local tests plus fresh ZIP installations outside the repo. `npm run test:live` separately checks the held-out `Lockheed` and `clap` outputs against previously captured browser DOM values. A successful run without a DOM reference is shape-checked, not browser-verified.
+Run the local Worker (including the built Studio), then run the headless Studio proof in another shell:
 
-## Bring a HAR
+```sh
+WRANGLER_SEND_METRICS=false npx wrangler@4.175.0 dev --config packages/worker/wrangler.toml --local --ip 127.0.0.1 --port 8898
+PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs npm run test:studio
+```
 
-Record the full browser context, including any detail tabs, with response bodies embedded. Save a selection JSON containing `outputs` (output names mapped to `{ "path": ["field", 0, "nested"] }`), the zero-based `targetEntry` if needed, and the corresponding `pairedTargetEntry` for a second capture. Use a second recording with a changed search term or explicitly bind an `inputs` position. Review the retained request constants directly in the recording before setting `reviewConstants: true`. The committed selection files show how to confirm source fields, array row ordering, and read-only POSTs. Without confirmation the CLI refuses ambiguous source fields and result rankings.
+`test:studio` needs a Playwright installation and its Chromium, and makes real USAspending calls. Set `STUDIO_SCREENSHOTS` to change the screenshot location. `npm run test:live` separately checks the held-out `Lockheed` and `clap` values; `npm run test:browser` checks deterministic compiler exports. `npm run cli -- capture-fixtures` records with headless Chromium. Only minimized HAR derivatives and measured summaries are checked in.
 
-The compiler replays only public JSON flows. It does not recover credentials, deduce arbitrary POST semantics, follow pagination, retry blocked traffic, handle GraphQL, or execute captured scripts. A confirmed read-only POST is a caller assertion. Unknown secrets embedded in arbitrary reviewed constants cannot be detected reliably: do not import or distribute a workflow that contains personal data or secrets. Raw sample responses and headers aren't exported. Loopback HTTP is supported for local verification; public origins use HTTPS on the default port.
+## Architecture and limits
 
-## Capture and Worker
+- **Compiler:** HAR → classified calls and user-confirmed bindings → `WorkflowSpec` → shared validated executor and deterministic code/ZIP generation. `packages/web` and the CLI call the same compiler.
+- **Worker:** Static Assets serve `/` and `/results`. The closed `/api/run` accepts only `{workflowId,input}` for reviewed definitions; `/api/workflows` exposes their digests. The Worker owns destinations, methods and projections; a Durable Object paces crates.io traffic.
+- **Your HAR:** Use Chrome DevTools’ sanitized export, include the response content from all required tabs, and optionally provide a second capture with a varied input. Select the target and scalar output paths, confirm ambiguous bindings, and review every retained constant. The CLI’s committed selection examples show explicit input and array-row bindings.
+- **Scope:** Read-only public JSON, no authenticated replay, challenge bypass, GraphQL or automatic pagination. Confirmed read-only POSTs are caller assertions. Credentials and raw response samples are not exported; unknown secrets embedded in retained constants cannot be detected reliably. Review them before sharing. Decoded bytes are not wire bytes, and historical runs do not establish uptime.
 
-`npm run cli -- capture-fixtures` opens headless Chromium with full context HAR recording. Set `PLAYWRIGHT_MODULE` to an installed Playwright `index.mjs` if the default local cache is unavailable. `npm run test:browser` uses the same Playwright installation to prove the browser and Node exports are byte-identical with no import/export network calls. Full HARs stay in temporary storage; only minimized samples and paired measurements go into `fixtures/`. The browser and compiled measurements have different decoded-byte coverage and are not claims about wire traffic, hosted latency, or uptime.
-
-`packages/worker/wrangler.toml` runs the closed operation table. `/api/workflows` lists only the two approved definitions and timed observations. `/api/run` accepts only `{workflowId,input}`; its digest identifies the same definition as `workflow.spec.json` inside the export. A Durable Object coordinates crates.io traffic across Worker instances. No endpoint accepts an uploaded capture or arbitrary upstream destination.
+Built for the December 16–20, 2026 Fireworks Ultra-fast Buildathon build window using Codex via Fireworks Nexus Auto. Runtime execution is deterministic and uses no model.

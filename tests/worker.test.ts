@@ -61,3 +61,23 @@ await test('approved Worker digests match the real captures and exact generated 
   const paced=await deployed.fetch(post({workflowId:'crates-package-detail',input:{query:'valid'}}),env);
   assert.equal(paced.status,429);assert.equal(dispatches,1);
 });
+
+await test('static asset forwarding never intercepts the closed API routes',async()=>{
+  const { createWorker }=await import('../packages/worker/src/router.js');
+  const worker=createWorker({});
+  const forwarded: Request[]=[];
+  const assets={fetch:async(request:Request)=>{forwarded.push(request);return new Response('Studio');}};
+  for (const path of ['/','/results','/assets/app.js']) {
+    const request=new Request(`https://local.example${path}`);
+    assert.equal(await (await worker.fetch(request,assets)).text(),'Studio');
+    assert.equal(forwarded.at(-1),request);
+  }
+  assert.equal((await worker.fetch(new Request('https://local.example/results'))).status,404);
+  for (const path of ['/api','/api/nope','/api/run']) {
+    const response=await worker.fetch(new Request(`https://local.example${path}`),assets);
+    assert.equal(response.status,404);
+    assert.deepEqual(await response.json(),{ok:false,error:'NOT_FOUND'});
+  }
+  assert.equal((await worker.fetch(new Request('https://local.example/api/health'),assets)).status,200);
+  assert.equal(forwarded.length,3);
+});
