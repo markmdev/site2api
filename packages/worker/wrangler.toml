@@ -1,0 +1,11 @@
+name = "site2api"
+main = "src/index.ts"
+compatibility_date = "2026-12-16"
+
+[[durable_objects.bindings]]
+name = "CRATE_PACER"
+class_name = "CratePacer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CratePacer"]

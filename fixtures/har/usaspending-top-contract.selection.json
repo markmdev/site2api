@@ -1,0 +1,57 @@
+{
+  "id": "usaspending-top-contract",
+  "toolName": "top_contract",
+  "targetEntry": 1,
+  "pairedTargetEntry": 1,
+  "reviewConstants": true,
+  "inputs": [
+    {
+      "name": "keyword",
+      "entry": 0,
+      "position": [
+        "body",
+        "filters",
+        "keywords",
+        0
+      ]
+    }
+  ],
+  "readonlyPostEntries": [
+    0
+  ],
+  "minSpacingMs": 0,
+  "outputs": {
+    "awardId": {
+      "path": [
+        "generated_unique_award_id"
+      ]
+    },
+    "piid": {
+      "path": [
+        "piid"
+      ]
+    },
+    "potentialAwardAmount": {
+      "path": [
+        "base_and_all_options"
+      ]
+    }
+  },
+  "selections": [
+    {
+      "targetEntry": 1,
+      "position": [
+        "path",
+        3
+      ],
+      "sourceEntry": 0,
+      "sourcePath": [
+        "results",
+        0,
+        "generated_internal_id"
+      ],
+      "selectIndex": 0,
+      "sortRule": "First contract by Award Amount descending, as shown in search."
+    }
+  ]
+}

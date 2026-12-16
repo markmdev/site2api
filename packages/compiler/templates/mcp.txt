@@ -1,0 +1,14 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+import { executeWorkflow, INPUT_PATTERN } from './executor.js';
+import { spec } from './client.js';
+
+const server=new McpServer({name:spec.id,version:'1.0.0'});
+const shape=Object.fromEntries(spec.inputs.map(name=>[name,z.string().regex(INPUT_PATTERN).refine(s=>!/[\r\n]/.test(s))]));
+server.registerTool(spec.toolName,{description:'Run the compiled, read-only workflow and return the selected fields.',inputSchema:z.object(shape).strict(),annotations:{readOnlyHint:true}},async input=>{
+  const result=await executeWorkflow(spec,input);
+  if (!result.ok) return {isError:true,content:[{type:'text',text:result.error}]};
+  return {structuredContent:result.output,content:[{type:'text',text:JSON.stringify(result.output)}]};
+});
+await server.connect(new StdioServerTransport());

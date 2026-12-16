@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "id": "crates-package-detail",
+  "toolName": "crate_detail",
+  "steps": [
+    {
+      "origin": "https://crates.io",
+      "method": "GET",
+      "path": [
+        [
+          "value",
+          "api"
+        ],
+        [
+          "value",
+          "v1"
+        ],
+        [
+          "value",
+          "crates"
+        ]
+      ],
+      "query": [
+        [
+          "page",
+          [
+            "value",
+            "1"
+          ]
+        ],
+        [
+          "per_page",
+          [
+            "value",
+            "10"
+          ]
+        ],
+        [
+          "sort",
+          [
+            "value",
+            "relevance"
+          ]
+        ],
+        [
+          "q",
+          [
+            "bind",
+            {
+              "kind": "input",
+              "name": "query"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "origin": "https://crates.io",
+      "method": "GET",
+      "path": [
+        [
+          "value",
+          "api"
+        ],
+        [
+          "value",
+          "v1"
+        ],
+        [
+          "value",
+          "crates"
+        ],
+        [
+          "bind",
+          {
+            "kind": "step",
+            "step": 0,
+            "path": [
+              "crates",
+              0,
+              "id"
+            ],
+            "selectIndex": 0,
+            "sortRule": "First result in upstream relevance order."
+          }
+        ]
+      ],
+      "query": [
+        [
+          "include",
+          [
+            "value",
+            "keywords,categories,downloads,default_version"
+          ]
+        ]
+      ]
+    }
+  ],
+  "inputs": [
+    "query"
+  ],
+  "outputs": {
+    "crate": {
+      "path": [
+        "crate",
+        "id"
+      ]
+    },
+    "versionCount": {
+      "path": [
+        "crate",
+        "num_versions"
+      ]
+    }
+  },
+  "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "crate": {
+        "type": "string"
+      },
+      "versionCount": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "crate",
+      "versionCount"
+    ],
+    "additionalProperties": false
+  },
+  "minSpacingMs": 1100,
+  "workflowDigest": "6bf63247a70d6dddd0e7b3d48c1a7a5065b5d15b33acffc5b802e0e34781a3c3"
+}

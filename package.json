@@ -1,0 +1,28 @@
+{
+  "name": "site2api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "test:live": "SITE2API_LIVE=1 tsx --test tests/live.test.ts",
+    "cli": "tsx packages/cli/src/index.ts",
+    "sync:export": "node packages/compiler/scripts/sync-export.mjs",
+    "test:browser": "tsx tests/browser-export.ts"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/node": "22.15.30",
+    "esbuild": "0.25.12",
+    "tsx": "4.20.3",
+    "typescript": "5.9.3",
+    "zod": "4.6.7"
+  }
+}

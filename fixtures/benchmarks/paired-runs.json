@@ -1,0 +1,325 @@
+{
+  "measurement": "Local fresh browser context per row; already-running headless Chromium. Browser navigation to selected DOM result; compiled Node elapsed is end-to-end in process. No hosted or wire-byte claim.",
+  "byteDefinitions": "Browser sums only embedded decoded HTTPS response bytes through context close, including responses captured after the DOM timing boundary; omitted bodies counted separately. Compiled sums streamed decoded upstream body bytes. Different coverage; not a wire-byte saving.",
+  "region": "Europe/Paris",
+  "rows": [
+    {
+      "workflowId": "usaspending-top-contract",
+      "input": {
+        "keyword": "NASA"
+      },
+      "at": "2026-12-16T19:52:51.840Z",
+      "browserVersion": "156.0.8078.4",
+      "nodeVersion": "v22.24.0",
+      "observed": {
+        "awardId": "CONT_AWD_NNM07AB03C_8000_-NONE-_-NONE-",
+        "piid": "NNM07AB03C",
+        "potentialAwardAmount": 10747265866
+      },
+      "browser": {
+        "elapsedMs": 5601,
+        "requestStarts": 114,
+        "requestFailuresBeforeDom": 8,
+        "embeddedDecodedBytesThroughClose": 16923446,
+        "entriesWithoutEmbeddedBody": 27
+      },
+      "compiled": {
+        "at": "2026-12-16T19:53:08.515Z",
+        "elapsedMs": 2798,
+        "requestStarts": 2,
+        "decodedBytes": 325325,
+        "workflowDigest": "d3e7b952a3d4d78971ef459bf8e04b13d0f791226c4363f21a331185a0ed8a01",
+        "ok": true,
+        "steps": [
+          {
+            "step": 0,
+            "elapsedMs": 715,
+            "decodedBytes": 315079,
+            "status": 200
+          },
+          {
+            "step": 1,
+            "elapsedMs": 2082,
+            "decodedBytes": 10246,
+            "status": 200
+          }
+        ],
+        "output": {
+          "awardId": "CONT_AWD_NNM07AB03C_8000_-NONE-_-NONE-",
+          "piid": "NNM07AB03C",
+          "potentialAwardAmount": 10747265866
+        },
+        "contract": {
+          "ok": true,
+          "breaking": [],
+          "additive": [],
+          "parity": "matched"
+        }
+      }
+    },
+    {
+      "workflowId": "usaspending-top-contract",
+      "input": {
+        "keyword": "SpaceX"
+      },
+      "at": "2026-12-16T19:52:57.619Z",
+      "browserVersion": "156.0.8078.4",
+      "nodeVersion": "v22.24.0",
+      "observed": {
+        "awardId": "CONT_AWD_NNK17MA01T_8000_NNK14MA74C_8000",
+        "piid": "NNK17MA01T",
+        "potentialAwardAmount": 4085630071
+      },
+      "browser": {
+        "elapsedMs": 5493,
+        "requestStarts": 114,
+        "requestFailuresBeforeDom": 8,
+        "embeddedDecodedBytesThroughClose": 16774456,
+        "entriesWithoutEmbeddedBody": 29
+      },
+      "compiled": {
+        "at": "2026-12-16T19:53:11.314Z",
+        "elapsedMs": 655,
+        "requestStarts": 2,
+        "decodedBytes": 223097,
+        "workflowDigest": "d3e7b952a3d4d78971ef459bf8e04b13d0f791226c4363f21a331185a0ed8a01",
+        "ok": true,
+        "steps": [
+          {
+            "step": 0,
+            "elapsedMs": 318,
+            "decodedBytes": 213125,
+            "status": 200
+          },
+          {
+            "step": 1,
+            "elapsedMs": 336,
+            "decodedBytes": 9972,
+            "status": 200
+          }
+        ],
+        "output": {
+          "awardId": "CONT_AWD_NNK17MA01T_8000_NNK14MA74C_8000",
+          "piid": "NNK17MA01T",
+          "potentialAwardAmount": 4085630071
+        },
+        "contract": {
+          "ok": true,
+          "breaking": [],
+          "additive": [],
+          "parity": "matched"
+        }
+      }
+    },
+    {
+      "workflowId": "usaspending-top-contract",
+      "input": {
+        "keyword": "Lockheed"
+      },
+      "at": "2026-12-16T19:53:03.271Z",
+      "browserVersion": "156.0.8078.4",
+      "nodeVersion": "v22.24.0",
+      "observed": {
+        "awardId": "CONT_AWD_DEAC0494AL85000_8900_-NONE-_-NONE-",
+        "piid": "DEAC0494AL85000",
+        "potentialAwardAmount": 48204417151.89
+      },
+      "browser": {
+        "elapsedMs": 5087,
+        "requestStarts": 114,
+        "requestFailuresBeforeDom": 7,
+        "embeddedDecodedBytesThroughClose": 16773686,
+        "entriesWithoutEmbeddedBody": 27
+      },
+      "compiled": {
+        "at": "2026-12-16T19:53:11.969Z",
+        "elapsedMs": 731,
+        "requestStarts": 2,
+        "decodedBytes": 175568,
+        "workflowDigest": "d3e7b952a3d4d78971ef459bf8e04b13d0f791226c4363f21a331185a0ed8a01",
+        "ok": true,
+        "steps": [
+          {
+            "step": 0,
+            "elapsedMs": 388,
+            "decodedBytes": 169422,
+            "status": 200
+          },
+          {
+            "step": 1,
+            "elapsedMs": 342,
+            "decodedBytes": 6146,
+            "status": 200
+          }
+        ],
+        "output": {
+          "awardId": "CONT_AWD_DEAC0494AL85000_8900_-NONE-_-NONE-",
+          "piid": "DEAC0494AL85000",
+          "potentialAwardAmount": 48204417151.89
+        },
+        "contract": {
+          "ok": true,
+          "breaking": [],
+          "additive": [],
+          "parity": "matched"
+        }
+      }
+    },
+    {
+      "workflowId": "crates-package-detail",
+      "input": {
+        "query": "serde"
+      },
+      "at": "2026-12-16T19:53:12.701Z",
+      "browserVersion": "156.0.8078.4",
+      "nodeVersion": "v22.24.0",
+      "observed": {
+        "crate": "serde",
+        "versionCount": 317
+      },
+      "browser": {
+        "elapsedMs": 3774,
+        "requestStarts": 107,
+        "requestFailuresBeforeDom": 0,
+        "embeddedDecodedBytesThroughClose": 924468,
+        "entriesWithoutEmbeddedBody": 2
+      },
+      "compiled": {
+        "at": "2026-12-16T19:53:26.980Z",
+        "elapsedMs": 4320,
+        "requestStarts": 2,
+        "decodedBytes": 13703,
+        "workflowDigest": "6bf63247a70d6dddd0e7b3d48c1a7a5065b5d15b33acffc5b802e0e34781a3c3",
+        "ok": true,
+        "steps": [
+          {
+            "step": 0,
+            "elapsedMs": 3477,
+            "decodedBytes": 10026,
+            "status": 200
+          },
+          {
+            "step": 1,
+            "elapsedMs": 843,
+            "decodedBytes": 3677,
+            "status": 200
+          }
+        ],
+        "output": {
+          "crate": "serde",
+          "versionCount": 317
+        },
+        "contract": {
+          "ok": true,
+          "breaking": [],
+          "additive": [],
+          "parity": "matched"
+        }
+      }
+    },
+    {
+      "workflowId": "crates-package-detail",
+      "input": {
+        "query": "tokio"
+      },
+      "at": "2026-12-16T19:53:16.551Z",
+      "browserVersion": "156.0.8078.4",
+      "nodeVersion": "v22.24.0",
+      "observed": {
+        "crate": "tokio",
+        "versionCount": 204
+      },
+      "browser": {
+        "elapsedMs": 5518,
+        "requestStarts": 111,
+        "requestFailuresBeforeDom": 0,
+        "embeddedDecodedBytesThroughClose": 931962,
+        "entriesWithoutEmbeddedBody": 3
+      },
+      "compiled": {
+        "at": "2026-12-16T19:53:31.300Z",
+        "elapsedMs": 2510,
+        "requestStarts": 2,
+        "decodedBytes": 14338,
+        "workflowDigest": "6bf63247a70d6dddd0e7b3d48c1a7a5065b5d15b33acffc5b802e0e34781a3c3",
+        "ok": true,
+        "steps": [
+          {
+            "step": 0,
+            "elapsedMs": 1478,
+            "decodedBytes": 9754,
+            "status": 200
+          },
+          {
+            "step": 1,
+            "elapsedMs": 1032,
+            "decodedBytes": 4584,
+            "status": 200
+          }
+        ],
+        "output": {
+          "crate": "tokio",
+          "versionCount": 204
+        },
+        "contract": {
+          "ok": true,
+          "breaking": [],
+          "additive": [],
+          "parity": "matched"
+        }
+      }
+    },
+    {
+      "workflowId": "crates-package-detail",
+      "input": {
+        "query": "clap"
+      },
+      "at": "2026-12-16T19:53:22.119Z",
+      "browserVersion": "156.0.8078.4",
+      "nodeVersion": "v22.24.0",
+      "observed": {
+        "crate": "clap",
+        "versionCount": 465
+      },
+      "browser": {
+        "elapsedMs": 4812,
+        "requestStarts": 104,
+        "requestFailuresBeforeDom": 0,
+        "embeddedDecodedBytesThroughClose": 841763,
+        "entriesWithoutEmbeddedBody": 6
+      },
+      "compiled": {
+        "at": "2026-12-16T19:53:33.811Z",
+        "elapsedMs": 2104,
+        "requestStarts": 2,
+        "decodedBytes": 13956,
+        "workflowDigest": "6bf63247a70d6dddd0e7b3d48c1a7a5065b5d15b33acffc5b802e0e34781a3c3",
+        "ok": true,
+        "steps": [
+          {
+            "step": 0,
+            "elapsedMs": 815,
+            "decodedBytes": 9756,
+            "status": 200
+          },
+          {
+            "step": 1,
+            "elapsedMs": 1289,
+            "decodedBytes": 4200,
+            "status": 200
+          }
+        ],
+        "output": {
+          "crate": "clap",
+          "versionCount": 465
+        },
+        "contract": {
+          "ok": true,
+          "breaking": [],
+          "additive": [],
+          "parity": "matched"
+        }
+      }
+    }
+  ]
+}
