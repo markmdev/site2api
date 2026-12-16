@@ -7,7 +7,7 @@ import { entry, har, invented, loopback, publicMarker, readRequest, reply, selec
 const first=(origin='https://public.example')=>invented(origin,'dawn','id-old-41','proof-one',52);
 const second=(origin='https://public.example')=>invented(origin,'dusk','id-new-85','proof-two',65);
 
-test('unseen three-step workflow binds path, query, and JSON body to changed IDs',async t=>{
+await test('unseen three-step workflow binds path, query, and JSON body to changed IDs',async t=>{
   const calls: unknown[]=[];
   const upstream=await loopback(async(req,res)=>{
     const url=new URL(req.url!,'http://127.0.0.1');
@@ -38,7 +38,7 @@ test('unseen three-step workflow binds path, query, and JSON body to changed IDs
   assert.deepEqual(calls.filter((_,i)=>[1,4].includes(i)),[['GET','/profile/from-rank-red',[]],['GET','/profile/from-rank-blue',[]]]);
 });
 
-test('HAR explains included/excluded calls and handles base64 across tabs',async()=>{
+await test('HAR explains included/excluded calls and handles base64 across tabs',async()=>{
   const capture=first();
   const leaf=capture.log.entries[2].response.content;
   leaf.text=Buffer.from(leaf.text!).toString('base64'); leaf.encoding='base64';
@@ -53,7 +53,7 @@ test('HAR explains included/excluded calls and handles base64 across tabs',async
   assert.deepEqual(result.diagnostics.requests.map(r=>r.included),[true,true,true,false,false,false]);
 });
 
-test('refuses missing JSON, session/auth, unsupported mutations, and unreviewed constants',async()=>{
+await test('refuses missing JSON, session/auth, unsupported mutations, and unreviewed constants',async()=>{
   async function refusal(capture:ReturnType<typeof first>,code:string,options=selection) {
     const result=await compileHar(capture,options,second()); assert(!result.ok,JSON.stringify(result)); assert.equal(result.refusal.code,code);
     assert(!JSON.stringify(result).includes(publicMarker));
@@ -72,7 +72,7 @@ test('refuses missing JSON, session/auth, unsupported mutations, and unreviewed 
   const secret=first();secret.log.entries[2].request.url+=`&api_key=${publicMarker}`;await refusal(secret,'AUTH_REQUIRED');
 });
 
-test('reports every duplicate-value candidate and honors explicit ranking confirmation',async()=>{
+await test('reports every duplicate-value candidate and honors explicit ranking confirmation',async()=>{
   const a=first(),b=second();
   for(const [archive,id] of [[a,'id-old-41'],[b,'id-new-85']] as const) archive.log.entries[0].response.content.text=JSON.stringify({panels:[{serial:id,alias:id},{serial:id}]});
   const refused=await compileHar(a,{...selection,selections:[]},b);
@@ -82,7 +82,7 @@ test('reports every duplicate-value candidate and honors explicit ranking confir
   assert.match(JSON.stringify(solved.spec),/First row in upstream rank/);
 });
 
-test('diff distinguishes absent, null, wrong type, new fields and independent value mismatch',()=>{
+await test('diff distinguishes absent, null, wrong type, new fields and independent value mismatch',()=>{
   const observed=inferSchema([{rows:[{level:1,bonus:null},{level:2,bonus:'x'},{level:3}]}]);
   const row=observed.properties?.rows.items;
   assert.deepEqual(row?.required,['level']);
@@ -95,7 +95,7 @@ test('diff distinguishes absent, null, wrong type, new fields and independent va
   const added=checkDrift({level:1,extra:2},schema); assert(added.ok); assert.equal(added.additive[0].code,'ADDED_OPTIONAL_FIELD');
 });
 
-test('no sample, cookie or secret marker escapes into compiler JSON, standalone artifacts or ZIP',async()=>{
+await test('no sample, cookie or secret marker escapes into compiler JSON, standalone artifacts or ZIP',async()=>{
   const capture=first();
   const noise=entry(`https://telemetry.example/events?secret=${publicMarker}`,{private:publicMarker});
   noise.request.headers=[{name:'Cookie',value:publicMarker}];noise.response.headers=[{name:'Set-Cookie',value:publicMarker}];
@@ -111,7 +111,7 @@ test('no sample, cookie or secret marker escapes into compiler JSON, standalone 
   execFileSync(process.execPath,['packages/compiler/scripts/sync-export.mjs','--check']);
 });
 
-test('executor refuses extracted traversal and caps decoded streaming bytes',async()=>{
+await test('executor refuses extracted traversal and caps decoded streaming bytes',async()=>{
   const compiled=await compileHar(first(),selection,second()); assert(compiled.ok);
   let calls=0;
   const invalid=await executeWorkflow(compiled.spec,{phrase:'testing'},{fetchFn:async()=>{calls++;return Response.json({panels:[{serial:'../walk'}]});}});

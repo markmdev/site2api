@@ -11,7 +11,7 @@ const endpoint='http://127.0.0.1/api/run';
 const post=(payload:unknown,headers:Record<string,string>={})=>new Request(endpoint,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(payload)});
 const nasa='usaspending-top-contract';
 
-test('closed Worker rejects malformed inputs without network and verifies local upstream failures',async t=>{
+await test('closed Worker rejects malformed inputs without network and verifies local upstream failures',async t=>{
   const requests:{url:string;agent?:string;cookie?:string;auth?:string;method?:string;body?:unknown}[]=[];
   let mode='valid';
   const local=await loopback(async(req,res)=>{
@@ -44,7 +44,7 @@ test('closed Worker rejects malformed inputs without network and verifies local 
   assert.deepEqual(data.output,{awardId:'contract-fixture-18',piid:'PIID18',potentialAwardAmount:51});
 });
 
-test('approved Worker digests match the real captures and exact generated export definitions',async()=>{
+await test('approved Worker digests match the real captures and exact generated export definitions',async()=>{
   let dispatches=0;
   const env={CRATE_PACER:{idFromName:()=>0,get:()=>({fetch:async()=>{dispatches++;return Response.json({ok:false},{status:429});}})}};
   const list=await deployed.fetch(new Request('http://127.0.0.1/api/workflows'),env);

@@ -4,7 +4,7 @@ import { compileRecorded, readJson } from '../packages/cli/src/fixtures.js';
 import { executeWorkflow } from '../packages/compiler/src/index.js';
 
 for(const [id,term,key] of [['usaspending-top-contract','Lockheed','keyword'],['crates-package-detail','clap','query']] as const) {
-  test(`live held-out ${id} / ${term} matches the independently recorded browser DOM`,{skip:process.env.SITE2API_LIVE!=='1'},async()=>{
+  await test(`live held-out ${id} / ${term} matches the independently recorded browser DOM`,{skip:process.env.SITE2API_LIVE!=='1'},async()=>{
     const spec=await compileRecorded(id);
     const ledger=await readJson('fixtures/benchmarks/paired-runs.json');
     const row=ledger.rows.find((r:{workflowId:string;input:Record<string,string>})=>r.workflowId===id && r.input[key]===term);

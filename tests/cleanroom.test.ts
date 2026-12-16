@@ -37,13 +37,13 @@ async function verifyExport(t: {after(fn:()=>void|Promise<void>):void},spec:Awai
   return dir;
 }
 
-test('real USAspending ZIP unpacks and independently passes locked installation and contract tests',{timeout:100_000},async t=>{
+await test('real USAspending ZIP unpacks and independently passes locked installation and contract tests',{timeout:100_000},async t=>{
   const spec=await compileRecorded('usaspending-top-contract');
   await verifyExport(t,spec,'ci');
   process.stdout.write(`real export digest ${spec.workflowDigest}\n`);
 });
 
-test('fresh ZIP install, generated REST and independent SDK stdio round trip',{timeout:100_000},async t=>{
+await test('fresh ZIP install, generated REST and independent SDK stdio round trip',{timeout:100_000},async t=>{
   const requests:string[]=[];
   const upstream=await loopback(async(req,res)=>{
     requests.push(req.url!);
