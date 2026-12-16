@@ -1,0 +1,331 @@
+{
+  "version": 1,
+  "id": "usaspending-top-contract",
+  "toolName": "top_contract",
+  "steps": [
+    {
+      "origin": "https://api.usaspending.gov",
+      "method": "POST",
+      "path": [
+        [
+          "value",
+          "api"
+        ],
+        [
+          "value",
+          "v2"
+        ],
+        [
+          "value",
+          "search"
+        ],
+        [
+          "value",
+          "spending_by_award"
+        ],
+        [
+          "value",
+          ""
+        ]
+      ],
+      "query": [],
+      "body": [
+        "object",
+        [
+          [
+            "auditTrail",
+            [
+              "value",
+              "Results Table - Spending by award search"
+            ]
+          ],
+          [
+            "filters",
+            [
+              "object",
+              [
+                [
+                  "keywords",
+                  [
+                    "array",
+                    [
+                      [
+                        "bind",
+                        {
+                          "kind": "input",
+                          "name": "keyword"
+                        }
+                      ]
+                    ]
+                  ]
+                ],
+                [
+                  "time_period",
+                  [
+                    "array",
+                    [
+                      [
+                        "object",
+                        [
+                          [
+                            "start_date",
+                            [
+                              "value",
+                              "2007-10-01"
+                            ]
+                          ],
+                          [
+                            "end_date",
+                            [
+                              "value",
+                              "2027-09-30"
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ],
+                [
+                  "award_type_codes",
+                  [
+                    "array",
+                    [
+                      [
+                        "value",
+                        "A"
+                      ],
+                      [
+                        "value",
+                        "B"
+                      ],
+                      [
+                        "value",
+                        "C"
+                      ],
+                      [
+                        "value",
+                        "D"
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ],
+          [
+            "limit",
+            [
+              "value",
+              100
+            ]
+          ],
+          [
+            "order",
+            [
+              "value",
+              "desc"
+            ]
+          ],
+          [
+            "page",
+            [
+              "value",
+              1
+            ]
+          ],
+          [
+            "sort",
+            [
+              "value",
+              "Award Amount"
+            ]
+          ],
+          [
+            "fields",
+            [
+              "array",
+              [
+                [
+                  "value",
+                  "Award ID"
+                ],
+                [
+                  "value",
+                  "Recipient Name"
+                ],
+                [
+                  "value",
+                  "Award Amount"
+                ],
+                [
+                  "value",
+                  "Total Outlays"
+                ],
+                [
+                  "value",
+                  "Description"
+                ],
+                [
+                  "value",
+                  "Contract Award Type"
+                ],
+                [
+                  "value",
+                  "Recipient UEI"
+                ],
+                [
+                  "value",
+                  "Recipient Location"
+                ],
+                [
+                  "value",
+                  "Primary Place of Performance"
+                ],
+                [
+                  "value",
+                  "def_codes"
+                ],
+                [
+                  "value",
+                  "COVID-19 Obligations"
+                ],
+                [
+                  "value",
+                  "COVID-19 Outlays"
+                ],
+                [
+                  "value",
+                  "Infrastructure Obligations"
+                ],
+                [
+                  "value",
+                  "Infrastructure Outlays"
+                ],
+                [
+                  "value",
+                  "Awarding Agency"
+                ],
+                [
+                  "value",
+                  "Awarding Sub Agency"
+                ],
+                [
+                  "value",
+                  "Start Date"
+                ],
+                [
+                  "value",
+                  "End Date"
+                ],
+                [
+                  "value",
+                  "NAICS"
+                ],
+                [
+                  "value",
+                  "PSC"
+                ],
+                [
+                  "value",
+                  "recipient_id"
+                ],
+                [
+                  "value",
+                  "prime_award_recipient_id"
+                ]
+              ]
+            ]
+          ],
+          [
+            "spending_level",
+            [
+              "value",
+              "awards"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "origin": "https://api.usaspending.gov",
+      "method": "GET",
+      "path": [
+        [
+          "value",
+          "api"
+        ],
+        [
+          "value",
+          "v2"
+        ],
+        [
+          "value",
+          "awards"
+        ],
+        [
+          "bind",
+          {
+            "kind": "step",
+            "step": 0,
+            "path": [
+              "results",
+              0,
+              "generated_internal_id"
+            ],
+            "selectIndex": 0,
+            "sortRule": "First contract by Award Amount descending, as shown in search."
+          }
+        ],
+        [
+          "value",
+          ""
+        ]
+      ],
+      "query": []
+    }
+  ],
+  "inputs": [
+    "keyword"
+  ],
+  "outputs": {
+    "awardId": {
+      "path": [
+        "generated_unique_award_id"
+      ]
+    },
+    "piid": {
+      "path": [
+        "piid"
+      ]
+    },
+    "potentialAwardAmount": {
+      "path": [
+        "base_and_all_options"
+      ]
+    }
+  },
+  "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "awardId": {
+        "type": "string"
+      },
+      "piid": {
+        "type": "string"
+      },
+      "potentialAwardAmount": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "awardId",
+      "piid",
+      "potentialAwardAmount"
+    ],
+    "additionalProperties": false
+  },
+  "minSpacingMs": 0,
+  "workflowDigest": "d3e7b952a3d4d78971ef459bf8e04b13d0f791226c4363f21a331185a0ed8a01"
+}

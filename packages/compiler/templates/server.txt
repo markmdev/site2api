@@ -1,0 +1,28 @@
+import { createServer } from 'node:http';
+import { Readable } from 'node:stream';
+import { readCapped, executeWorkflow, isInvalidJsonError } from './executor.js';
+import { spec } from './client.js';
+import openapi from '../openapi.json' with { type: 'json' };
+
+const port = Number(process.env.PORT ?? 8787);
+if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid PORT');
+const server = createServer({requestTimeout: 15_000, headersTimeout: 10_000}, async (req,res) => {
+  const send = (status: number, payload: unknown) => res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}).end(JSON.stringify(payload));
+  if (req.method==='GET' && req.url==='/health') return send(200,{ok:true,workflowDigest:spec.workflowDigest});
+  if (req.method==='GET' && req.url==='/openapi.json') return send(200,openapi);
+  if (req.method!=='POST' || req.url!=='/run') return send(404,{ok:false,error:'NOT_FOUND'});
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) return send(415,{ok:false,error:'EXPECTED_JSON'});
+  let input: unknown;
+  try { input=JSON.parse((await readCapped(Readable.toWeb(req) as ReadableStream<Uint8Array>,16_384)).text); }
+  catch (error) { if (!isInvalidJsonError(error)) throw error; if (!res.destroyed) send(400,{ok:false,error:'INVALID_JSON'}); return; }
+  const result=await executeWorkflow(spec,input);
+  return result.ok ? send(200,result.output) : send(result.error==='INVALID_INPUT' ? 400 : 502,{ok:false,error:result.error,contract:result.contract});
+});
+server.listen(port,'127.0.0.1',()=>{
+  const addr=server.address();
+  if (addr && typeof addr!=='string') process.stderr.write(`Site2API listening at http://127.0.0.1:${addr.port}\n`);
+});
+let stopping=false;
+function stop() { if (!stopping) { stopping=true; server.close(err=>{if(err){process.stderr.write('Failed to close server\n');process.exitCode=1;}}); } }
+process.on('SIGTERM',stop);
+process.on('SIGINT',stop);

@@ -1,3 +1,4 @@
 package-lock.json linguist-generated=true
 fixtures/** linguist-generated=true
 *.har linguist-generated=true
+packages/compiler/src/export-sources.ts linguist-generated=true
