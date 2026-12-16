@@ -2,14 +2,16 @@ import { executeWorkflow, isInvalidJsonError, readCapped, validateInput } from '
 import type { ExecuteOptions, WorkflowSpec } from '@site2api/compiler';
 export type Approved = { spec: WorkflowSpec; sourceUrl: (output: Record<string,unknown>) => string; benchmarks: unknown[] };
 export type ApprovedMap = Readonly<Record<string,Approved>>;
+export type Assets = { fetch(request: Request): Promise<Response> };
 export type Dispatch = (workflowId: string, input: Record<string,string>) => Promise<Response>;
 const response = (body: unknown,status=200) => Response.json(body,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
 const reject = (error: string,status: number) => response({ok:false,error},status);
 
 export function createWorker(approved: ApprovedMap, options: ExecuteOptions = {}, dispatch?: Dispatch) {
   return {
-    async fetch(request: Request): Promise<Response> {
+    async fetch(request: Request, assets?: Assets): Promise<Response> {
       const path = new URL(request.url).pathname;
+      if (path !== '/api' && !path.startsWith('/api/')) return assets ? assets.fetch(request) : reject('NOT_FOUND',404);
       if (request.method==='GET' && path==='/api/health') return response({ok:true,version:'1.0.0',workflows:Object.keys(approved)});
       if (request.method==='GET' && path==='/api/workflows') return response({workflows:Object.values(approved).map(({spec,benchmarks})=>({workflowId:spec.id,workflowDigest:spec.workflowDigest,spec,benchmarks}))});
       if (request.method!=='POST' || path!=='/api/run') return reject('NOT_FOUND',404);

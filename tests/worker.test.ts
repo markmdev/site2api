@@ -20,7 +20,7 @@ await test('closed Worker rejects malformed inputs without network and verifies 
     if(mode==='html403') return res.writeHead(403,{'content-type':'text/html'}).end('<html>blocked</html>');
     if(mode==='html200') return res.writeHead(200,{'content-type':'text/html'}).end('<html>not JSON</html>');
     if(req.method==='POST') return reply(res,{results:mode==='empty'?[]:[{generated_internal_id:'contract-fixture-18'}]});
-    return reply(res,mode==='drift'?{piid:19}:{generated_unique_award_id:'contract-fixture-18',piid:'PIID18',base_and_all_options:51});
+    return reply(res,mode==='drift'?{generated_unique_award_id:'contract-fixture-18',piid:19}:{generated_unique_award_id:'contract-fixture-18',piid:'PIID18',base_and_all_options:51});
   });
   t.after(local.close);
   const spec=await compileRecorded(nasa);
@@ -30,7 +30,7 @@ await test('closed Worker rejects malformed inputs without network and verifies 
     const response=await router.fetch(post(payload)); assert(response.status>=400&&response.status<500,JSON.stringify(payload));assert.equal(requests.length,0);
   }
   const payload={workflowId:nasa,input:{keyword:'valid'}};
-  for(const [failure,expected] of [['redirect','REDIRECT_REFUSED'],['html403','UPSTREAM_HTTP_403'],['html200','NON_JSON_RESPONSE'],['empty','EMPTY_MATCH'],['drift','DRIFT']] as const) {
+  for(const [failure,expected] of [['redirect','UPSTREAM_HTTP_302'],['html403','UPSTREAM_HTTP_403'],['html200','NON_JSON_RESPONSE'],['empty','EMPTY_MATCH'],['drift','DRIFT']] as const) {
     mode=failure;requests.length=0;
     const result=await router.fetch(post(payload));assert.equal(result.status,502);assert.equal((await result.json() as {error:string}).error,expected);
     assert.equal(requests.length,failure==='drift'?2:1);
@@ -60,4 +60,24 @@ await test('approved Worker digests match the real captures and exact generated 
   assert.equal(invalid.status,400);assert.equal(dispatches,0);
   const paced=await deployed.fetch(post({workflowId:'crates-package-detail',input:{query:'valid'}}),env);
   assert.equal(paced.status,429);assert.equal(dispatches,1);
+});
+
+await test('static asset forwarding never intercepts the closed API routes',async()=>{
+  const { createWorker }=await import('../packages/worker/src/router.js');
+  const worker=createWorker({});
+  const forwarded: Request[]=[];
+  const assets={fetch:async(request:Request)=>{forwarded.push(request);return new Response('Studio');}};
+  for (const path of ['/','/results','/assets/app.js']) {
+    const request=new Request(`https://local.example${path}`);
+    assert.equal(await (await worker.fetch(request,assets)).text(),'Studio');
+    assert.equal(forwarded.at(-1),request);
+  }
+  assert.equal((await worker.fetch(new Request('https://local.example/results'))).status,404);
+  for (const path of ['/api','/api/nope','/api/run']) {
+    const response=await worker.fetch(new Request(`https://local.example${path}`),assets);
+    assert.equal(response.status,404);
+    assert.deepEqual(await response.json(),{ok:false,error:'NOT_FOUND'});
+  }
+  assert.equal((await worker.fetch(new Request('https://local.example/api/health'),assets)).status,200);
+  assert.equal(forwarded.length,3);
 });

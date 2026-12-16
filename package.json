@@ -15,7 +15,9 @@
     "test:live": "SITE2API_LIVE=1 tsx --test tests/live.test.ts",
     "cli": "tsx packages/cli/src/index.ts",
     "sync:export": "node packages/compiler/scripts/sync-export.mjs",
-    "test:browser": "tsx tests/browser-export.ts"
+    "test:browser": "tsx tests/browser-export.ts",
+    "build": "npm run typecheck && npm run build -w @site2api/web",
+    "test:studio": "tsx tests/studio.ts"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

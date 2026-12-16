@@ -39,6 +39,8 @@ function isSpec(v:unknown):v is WorkflowSpec {
   const inputs=v.inputs;
   return Array.isArray(v.steps) && v.steps.length>0 && v.steps.every((s,i)=>step(s,i,inputs)) && record(v.outputs) && Object.keys(v.outputs).length>0
     && Object.entries(v.outputs).every(([k,s])=>strId(k) && record(s) && path(s.path) && (s.transform===undefined || s.transform==='length'))
+    && (v.identityChecks === undefined || (Array.isArray(v.identityChecks) && v.identityChecks.every(c => record(c) && index(c.step) && c.step < (v.steps as unknown[]).length && index(c.sourceStep) && c.sourceStep < c.step && path(c.sourcePath) && path(c.responsePath))))
+    && (v.requestInputs === undefined || (Array.isArray(v.requestInputs) && v.requestInputs.every(c => record(c) && index(c.step) && c.step < (v.steps as unknown[]).length && strId(c.name) && inputs.includes(c.name) && index(c.captureGroup) && Array.isArray(c.position) && (c.position[0] === 'body' ? path(c.position.slice(1)) : ['path','query'].includes(c.position[0]) && c.position.length === 2 && index(c.position[1])))))
     && schema(v.outputSchema) && v.outputSchema.type==='object';
 }
 export function decodeWorkflowSpec(v:unknown):WorkflowSpec {

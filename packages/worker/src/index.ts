@@ -3,7 +3,7 @@ import usa from './workflows/usaspending-top-contract.json' with { type: 'json' 
 import crates from './workflows/crates-package-detail.json' with { type: 'json' };
 import ledger from '../../../fixtures/benchmarks/paired-runs.json' with { type: 'json' };
 import { createWorker } from './router.js';
-import type { ApprovedMap } from './router.js';
+import type { ApprovedMap, Assets } from './router.js';
 
 const crateId='crates-package-detail';
 const workflows: ApprovedMap={
@@ -11,7 +11,7 @@ const workflows: ApprovedMap={
   [crateId]:{spec:decodeWorkflowSpec(crates),sourceUrl:out=>`https://crates.io/crates/${encodeURIComponent(String(out.crate))}`,benchmarks:ledger.rows.filter(r=>r.workflowId===crateId)},
 };
 interface Storage { get<T>(key:string):Promise<T|undefined>; put(key:string,value:number):Promise<void> }
-interface Env { CRATE_PACER: {idFromName(name:string):unknown;get(id:unknown):{fetch(request:Request):Promise<Response>}} }
+interface Env { ASSETS?: Assets; CRATE_PACER: {idFromName(name:string):unknown;get(id:unknown):{fetch(request:Request):Promise<Response>}} }
 const privateUrl='https://site2api.internal/api/run';
 export class CratePacer {
   private next=0;
@@ -50,6 +50,6 @@ export default {
         console.error('Crate pacing dispatch failed',error.name);
         return Response.json({ok:false,error:'PACING_UNAVAILABLE'},{status:503});
       }
-    }).fetch(request);
+    }).fetch(request,env?.ASSETS);
   },
 };

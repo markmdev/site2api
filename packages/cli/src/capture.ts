@@ -43,7 +43,8 @@ export async function captureFixtures(root: string, pair: (id: WorkflowId, term:
         inputs:[{name:config.input,entry:0,position:isUs ? ['body','filters','keywords',0] : ['query',3]}],
         readonlyPostEntries:isUs ? [0] : [],minSpacingMs:isUs ? 0 : 1_100,
         outputs:isUs ? {awardId:{path:['generated_unique_award_id']},piid:{path:['piid']},potentialAwardAmount:{path:['base_and_all_options']}} : {crate:{path:['crate','id']},versionCount:{path:['crate','num_versions']}},
-        selections:[{targetEntry:1,position:['path',3],sourceEntry:0,sourcePath:isUs ? ['results',0,'generated_internal_id'] : ['crates',0,'id'],selectIndex:0,sortRule:isUs ? 'First contract by Award Amount descending, as shown in search.' : 'First result in upstream relevance order.'}],
+        identityChecks:[{entry:1,sourceEntry:0,sourcePath:isUs ? ['results',0,'generated_internal_id'] : ['crates',0,'id'],responsePath:isUs ? ['generated_unique_award_id'] : ['crate','id']}],
+        selections:[{targetEntry:1,position:['path',3],sourceEntry:0,pairedSourceEntry:0,sourcePath:isUs ? ['results',0,'generated_internal_id'] : ['crates',0,'id'],selectIndex:0,sortRule:isUs ? 'First contract by Award Amount descending, as shown in search.' : 'First result in upstream relevance order.'}],
       };
       await write(join(root,'har',`${id}.selection.json`),selection);
       for (const [i,term] of config.terms.entries()) {
