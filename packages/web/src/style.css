@@ -502,12 +502,12 @@ small {
   color: var(--muted);
 }
 .value {
-  font-size: clamp(32px, 4vw, 56px);
+  font-size: clamp(28px, 3.8vw, 52px);
   font-weight: 800;
   letter-spacing: -0.055em;
   line-height: 1.08;
   margin-top: 5px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .value-label {
   color: var(--muted);
@@ -577,4 +577,23 @@ small {
 .failure .button {
   min-height: 30px;
   padding: 4px 12px;
+}
+
+.parameter-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.parameter-review label, .parameter-review input {
+  max-width: 100%;
+}
+.parameter-review input {
+  display: block;
+}
+
+.install-receipt {
+  overflow: auto;
+  padding: 12px;
+  font: 12px/1.6 var(--mono);
 }

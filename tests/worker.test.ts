@@ -20,7 +20,7 @@ await test('closed Worker rejects malformed inputs without network and verifies 
     if(mode==='html403') return res.writeHead(403,{'content-type':'text/html'}).end('<html>blocked</html>');
     if(mode==='html200') return res.writeHead(200,{'content-type':'text/html'}).end('<html>not JSON</html>');
     if(req.method==='POST') return reply(res,{results:mode==='empty'?[]:[{generated_internal_id:'contract-fixture-18'}]});
-    return reply(res,mode==='drift'?{piid:19}:{generated_unique_award_id:'contract-fixture-18',piid:'PIID18',base_and_all_options:51});
+    return reply(res,mode==='drift'?{generated_unique_award_id:'contract-fixture-18',piid:19}:{generated_unique_award_id:'contract-fixture-18',piid:'PIID18',base_and_all_options:51});
   });
   t.after(local.close);
   const spec=await compileRecorded(nasa);
@@ -30,7 +30,7 @@ await test('closed Worker rejects malformed inputs without network and verifies 
     const response=await router.fetch(post(payload)); assert(response.status>=400&&response.status<500,JSON.stringify(payload));assert.equal(requests.length,0);
   }
   const payload={workflowId:nasa,input:{keyword:'valid'}};
-  for(const [failure,expected] of [['redirect','REDIRECT_REFUSED'],['html403','UPSTREAM_HTTP_403'],['html200','NON_JSON_RESPONSE'],['empty','EMPTY_MATCH'],['drift','DRIFT']] as const) {
+  for(const [failure,expected] of [['redirect','UPSTREAM_HTTP_302'],['html403','UPSTREAM_HTTP_403'],['html200','NON_JSON_RESPONSE'],['empty','EMPTY_MATCH'],['drift','DRIFT']] as const) {
     mode=failure;requests.length=0;
     const result=await router.fetch(post(payload));assert.equal(result.status,502);assert.equal((await result.json() as {error:string}).error,expected);
     assert.equal(requests.length,failure==='drift'?2:1);

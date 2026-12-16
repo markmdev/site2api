@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import { compileHar, parseHar } from '@site2api/compiler';
+import { parseHar } from '@site2api/compiler';
 import type {
   CandidateBinding,
   CompileResult,
@@ -11,7 +11,7 @@ import type {
   Selection,
   WorkflowSpec,
 } from '@site2api/compiler';
-import { safePath } from '../../compiler/src/redactor.js';
+import { identifier, privateField, safePath } from '../../compiler/src/redactor.js';
 import {
   digestText,
   download,
@@ -21,6 +21,8 @@ import {
   pathText,
   workflows,
 } from './data.js';
+
+import { compileWithServicePolicy, cratesPolicyNote, isCrates } from './service-policy.js';
 
 type InputPair = { name: string; first: HarArchive; second?: HarArchive };
 const crate = workflows[1];
@@ -118,9 +120,11 @@ function Completion({ spec }: { spec: WorkflowSpec }) {
 function Refusal({
   refusal,
   resolve,
+  confirmPagination,
 }: {
   refusal: Extract<CompileResult, { ok: false }>['refusal'];
   resolve: (candidate: CandidateBinding) => void;
+  confirmPagination?: () => void;
 }) {
   return (
     <div
@@ -139,13 +143,16 @@ function Refusal({
             calls before retrying.
           </p>
         )}
+        {refusal.code === 'UNCONFIRMED_PAGINATION' && confirmPagination && (
+          <button className="button secondary" onClick={confirmPagination}>Confirm fixed captured pages</button>
+        )}
         {!!refusal.candidates?.length && (
           <div className="chips tie" aria-label="Candidate binding paths">
             {refusal.candidates.map((candidate, index) => (
               <button key={index} onClick={() => resolve(candidate)}>
                 <code>{pathText(candidate.sourcePath)}</code>
                 <small>
-                  Entry {candidate.sourceEntry + 1} →{' '}
+                  Entry {candidate.sourceEntry + 1}{candidate.pairedSourceEntry !== undefined && ` / paired entry ${candidate.pairedSourceEntry + 1}`} →{' '}
                   {pathText(candidate.position)}
                 </small>
               </button>
@@ -178,7 +185,7 @@ function review(action: Selection, candidate: CandidateBinding): Selection {
   return {
     ...action,
     selections: [
-      ...(action.selections ?? []),
+      ...(action.selections ?? []).filter(previous => previous.targetEntry !== candidate.targetEntry || json(previous.position) !== json(candidate.position)),
       {
         ...candidate,
         ...(candidate.selectIndex === undefined
@@ -190,7 +197,9 @@ function review(action: Selection, candidate: CandidateBinding): Selection {
     ],
   };
 }
-function ImportEditor({ data }: { data: InputPair }) {
+type ActiveImport = { active?: WorkflowSpec; onActive: (spec?: WorkflowSpec) => void };
+
+function ImportEditor({ data, active, onActive }: { data: InputPair } & ActiveImport) {
   const first = parseHar(data.first).filter(
     (row) => row.diagnostic.classification === 'candidate_json_api',
   );
@@ -208,11 +217,13 @@ function ImportEditor({ data }: { data: InputPair }) {
   const [result, setResult] = useState<CompileResult>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [names, setNames] = useState<Record<string, string>>({});
   const operation = useRef(0);
   const selected = first.find((row) => row.index === target);
   const leaves = selected?.auth ? [] : leafPaths(selected?.response);
   const reset = () => {
     operation.current++;
+    onActive();
     setResult(undefined);
     setReviewed(false);
     setError('');
@@ -220,13 +231,15 @@ function ImportEditor({ data }: { data: InputPair }) {
   };
   async function prepare(selection: Selection) {
     const run = ++operation.current;
+    onActive();
+    setNames({});
     setAction(selection);
     setBusy(true);
     setError('');
     setReviewed(false);
     setResult(undefined);
     try {
-      const compiled = await compileHar(data.first, selection, data.second);
+      const compiled = await compileWithServicePolicy(data.first, selection, data.second);
       if (operation.current === run) setResult(compiled);
     } catch (error) {
       if (operation.current === run) setError(localError(error));
@@ -387,6 +400,7 @@ function ImportEditor({ data }: { data: InputPair }) {
       {result?.ok === false && (
         <Refusal
           refusal={result.refusal}
+          confirmPagination={() => action && void prepare({ ...action, confirmPagination: true })}
           resolve={(candidate) =>
             action && void prepare(review(action, candidate))
           }
@@ -399,23 +413,55 @@ function ImportEditor({ data }: { data: InputPair }) {
             Response samples and headers are not exported. Check that every
             retained request value is public and intended.
           </p>
-          <pre tabIndex={0}>{json(result.spec.steps)}</pre>
+          {result.spec.steps.some(step => isCrates(step.origin)) && <p>{cratesPolicyNote}</p>}
+          {action?.confirmPagination && <p>Fixed captured step chain; this workflow does not auto-paginate.</p>}
+          <p>{result.spec.inputs.length ? `Detected parameters: ${result.spec.inputs.join(', ')}` : 'Fixed inputs · no editable parameters'}</p>
+          {result.spec.inputs.length > 0 && (
+            <form className="parameter-review" onSubmit={event => {
+              event.preventDefault();
+              if (!action) return;
+              const next = result.spec.inputs.map(name => Object.hasOwn(names, name) ? names[name] : name);
+              if (next.some(name => !identifier(name) || privateField(name)) || new Set(next).size !== next.length) {
+                setError('Use distinct, non-sensitive input names (letters, numbers, underscores or hyphens, starting with a letter or underscore).');
+                return;
+              }
+              const originals = Object.entries(action.inputNames ?? {});
+              void prepare({ ...action, inputNames: Object.fromEntries(result.spec.inputs.map((name, i) => [originals.find(([, current]) => current === name)?.[0] ?? name, next[i]])) });
+            }}>
+              {result.spec.inputs.map(name => (
+                <label key={name}>Rename {name} <input type="text" value={Object.hasOwn(names, name) ? names[name] : name} onChange={event => {
+                  const value = event.target.value;
+                  setNames(current => ({ ...current, [name]: value }));
+                  if (reviewed) { setReviewed(false); onActive(); }
+                }} /></label>
+              ))}
+              <button type="submit" className="button secondary" disabled={!Object.keys(names).length}>Apply parameter names</button>
+            </form>
+          )}
+          <pre tabIndex={0}>{json({ steps: result.spec.steps, identityChecks: result.spec.identityChecks ?? [] })}</pre>
           <label>
             <input
               type="checkbox"
               checked={reviewed}
-              onChange={(event) => setReviewed(event.target.checked)}
+              disabled={Object.keys(names).length > 0}
+              onChange={(event) => {
+                setReviewed(event.target.checked);
+                onActive(event.target.checked ? result.spec : undefined);
+              }}
             />{' '}
             I reviewed and approve the retained request constants.
           </label>
           {reviewed && <Completion spec={result.spec} />}
+          {reviewed && active?.workflowDigest !== result.spec.workflowDigest && (
+            <button className="button secondary" onClick={() => onActive(result.spec)}>Activate this workflow</button>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-export function LocalHar() {
+export function LocalHar({ active, onActive }: ActiveImport) {
   const [attempt, setAttempt] = useState<{
     data: InputPair;
     selection: Selection;
@@ -429,12 +475,13 @@ export function LocalHar() {
   const filePicker = useRef<HTMLInputElement>(null);
   async function run(data: InputPair, selection: Selection) {
     const id = ++task.current;
+    onActive();
     setBusy(true);
     setError('');
     setAttempt(undefined);
     setUpload(undefined);
     try {
-      const result = await compileHar(data.first, selection, data.second);
+      const result = await compileWithServicePolicy(data.first, selection, data.second);
       if (task.current === id) setAttempt({ data, selection, result });
     } catch (error) {
       if (task.current === id) setError(localError(error));
@@ -445,6 +492,7 @@ export function LocalHar() {
   async function load(chosen: File[]) {
     if (!chosen.length) return;
     const id = ++task.current;
+    onActive();
     setBusy(true);
     setAttempt(undefined);
     setUpload(undefined);
@@ -508,8 +556,8 @@ export function LocalHar() {
             </span>
             <strong>Drop a Chrome DevTools HAR</strong>
             <p>
-              Optional second capture with a varied input, for automatic
-              parameter diffing.
+              1 capture produces fixed inputs; add a 2nd capture with a
+              different search term to auto-detect editable parameters.
             </p>
             <input
               ref={filePicker}
@@ -590,7 +638,7 @@ export function LocalHar() {
           )}
         </div>
       )}
-      {upload && <ImportEditor key={upload.key} data={upload.data} />}
+      {upload && <ImportEditor key={upload.key} data={upload.data} active={active} onActive={onActive} />}
     </>
   );
 }

@@ -5,7 +5,7 @@ import {
   generateFiles,
   parseHar,
 } from '@site2api/compiler';
-import type { CompileResult } from '@site2api/compiler';
+import type { CompileResult, WorkflowSpec } from '@site2api/compiler';
 import {
   json,
   observed,
@@ -187,17 +187,18 @@ function Snippet({ title, text }: { title: string; text: string }) {
     </div>
   );
 }
-export function Code({ workflow }: { workflow: Workflow }) {
+export function Code({ workflow, active }: { workflow: Workflow; active?: WorkflowSpec }) {
   const [file, setFile] = useState(paths[0]);
   const [client, setClient] = useState<'claude' | 'codex'>('claude');
-  const files = useMemo(() => generateFiles(workflow.spec), [workflow]);
+  const spec = active ?? workflow.spec;
+  const files = useMemo(() => generateFiles(spec), [spec]);
   const args = [
     '/absolute/path/to/project/node_modules/tsx/dist/cli.mjs',
     '/absolute/path/to/project/src/mcp.ts',
   ];
   const config = json({
     [client === 'claude' ? 'mcpServers' : 'mcp_servers']: {
-      [workflow.spec.id]: { command: 'node', args },
+      [spec.id]: { command: 'node', args },
     },
   });
   return (
@@ -205,7 +206,7 @@ export function Code({ workflow }: { workflow: Workflow }) {
       <div className="section-heading">
         <div>
           <span className="eyebrow">Export preview</span>
-          <h2>Ready to run outside this Studio.</h2>
+          <h2>{spec.id} · Export preview</h2>
         </div>
         <span className="badge neutral">Generated from WorkflowSpec</span>
       </div>
@@ -234,7 +235,7 @@ export function Code({ workflow }: { workflow: Workflow }) {
           </p>
           <Snippet
             title="Terminal"
-            text={`curl --json '${JSON.stringify({ [workflow.field]: workflow.presets[0] })}' http://127.0.0.1:8787/run`}
+            text={`curl --json '${JSON.stringify(active ? Object.fromEntries(spec.inputs.map(name => [name, 'example'])) : { [workflow.field]: workflow.presets[0] })}' http://127.0.0.1:8787/run`}
           />
         </div>
         <div>
@@ -269,7 +270,7 @@ export function Code({ workflow }: { workflow: Workflow }) {
           {client === 'codex' && (
             <Snippet
               title="Install in Codex"
-              text={`codex mcp add ${workflow.spec.id} -- node ${args.join(' ')}`}
+              text={`codex mcp add ${spec.id} -- node ${args.join(' ')}`}
             />
           )}
         </div>
@@ -288,7 +289,7 @@ export function Drift({ workflow }: { workflow: Workflow }) {
     `Missing ${workflow.rawField}`,
     'Type changed (string instead of number)',
     'Unexpected null value',
-    'Benign new upstream field added',
+    'Benign addition · projected-output contract check',
   ];
   if (current === 1) delete test[field];
   if (current === 2) test[field] = String(original[field]);
@@ -310,10 +311,12 @@ export function Drift({ workflow }: { workflow: Workflow }) {
       <div className="section-heading">
         <div>
           <span className="eyebrow">Drift guard</span>
-          <h2>Interactive Contract Check (Generated Upstream Scenarios)</h2>
+          <h2>Interactive Contract Check (Projected Output)</h2>
           <p>
             These generated samples exercise the output schema, not the live
-            service. <code>{workflow.rawField}</code> projects to{' '}
+            service. The executor projects only declared fields and discards extra
+            raw upstream fields; the additive example adds a field to the
+            projected output. <code>{workflow.rawField}</code> projects to{' '}
             <code>{field}</code>.
           </p>
         </div>

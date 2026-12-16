@@ -93,23 +93,28 @@ export async function executeWorkflow(spec: WorkflowSpec, input: unknown, option
           for (const [k,v] of step.query) url.searchParams.append(k,String(materialize(v,input,responses)));
           const body = step.body === undefined ? undefined : JSON.stringify(materialize(step.body,input,responses));
           if (step.method !== 'GET' && step.method !== 'POST') return fail('INVALID_METHOD');
-          await waitUntil(previousStart+spec.minSpacingMs-performance.now(),controller.signal);
+          for (let remaining = previousStart+spec.minSpacingMs-performance.now(); remaining > 0; remaining = previousStart+spec.minSpacingMs-performance.now())
+            await waitUntil(Math.ceil(remaining),controller.signal);
           await options.beforeRequest?.(controller.signal);
           if (controller.signal.aborted) return fail('TIMEOUT');
           previousStart = performance.now();
           const r = await fetchFn(url.href,{method:step.method,redirect:'manual',credentials:'omit',headers:{accept:'application/json','user-agent':USER_AGENT,...(body === undefined ? {} : {'content-type':'application/json'})},body,signal:controller.signal});
           report.status = r.status;
-          if (controller.signal.aborted || (r.status >= 300 && r.status < 400) || !r.ok || !JSON_MIME.test(r.headers.get('content-type') ?? '')) {
+          if (controller.signal.aborted || r.status !== 200 || !JSON_MIME.test(r.headers.get('content-type') ?? '')) {
             await cancelStream(r.body);
             if (controller.signal.aborted) return fail('TIMEOUT');
-            if (r.status >= 300 && r.status < 400) return fail('REDIRECT_REFUSED');
-            return fail(!r.ok ? `UPSTREAM_HTTP_${r.status}` : 'NON_JSON_RESPONSE');
+            return fail(r.status !== 200 ? `UPSTREAM_HTTP_${r.status}` : 'NON_JSON_RESPONSE');
           }
           const {text,bytes} = await readCapped(r.body,2_000_000);
           report.decodedBytes = bytes;
           try { return JSON.parse(text) as Json; } catch (error) { if (!(error instanceof SyntaxError)) throw error; return fail('INVALID_JSON'); }
         };
-        responses.push(await Promise.race([job(),deadline]));
+        const response = await Promise.race([job(),deadline]);
+        for (const check of spec.identityChecks ?? []) if (check.step === index) {
+          const expected = at(responses[check.sourceStep],check.sourcePath);
+          if (typeof expected !== 'string' || at(response,check.responsePath) !== expected) fail('RECORD_MISMATCH');
+        }
+        responses.push(response);
       } finally { clearTimeout(timer); report.elapsedMs= Math.round(performance.now()-start); }
     }
     const last = responses.at(-1);

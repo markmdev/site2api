@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { checkDrift, isJson } from '@site2api/compiler';
-import type { WorkflowRunResult } from '@site2api/compiler';
+import type { WorkflowRunResult, WorkflowSpec } from '@site2api/compiler';
 import {
   amount,
   digestText,
@@ -33,8 +33,9 @@ function Recorded({ workflow }: { workflow: Workflow }) {
       <p className="context">
         {isAward ? (
           <>
-            Procurement engineers find a contractor’s largest obligated award,
-            then open its detail page for the actual potential award amount.
+            Find the largest matching contract by obligations, then open its
+            detail page for the actual potential award amount. The NASA search
+            alone misses $221M in potential value.
           </>
         ) : (
           <>
@@ -137,6 +138,7 @@ const errors: Record<string, string> = {
   TIMEOUT: 'The live workflow exceeded its time budget.',
   EMPTY_MATCH: 'The search produced no matching record.',
   DRIFT: 'Upstream data failed the output contract.',
+  RECORD_MISMATCH: 'The detail response identified a different record than the one selected by search.',
   PACING_UNAVAILABLE: 'The upstream pacing service is unavailable.',
   UPSTREAM_FAILURE: 'The Worker could not reach the upstream service.',
 };
@@ -144,9 +146,11 @@ const errors: Record<string, string> = {
 function Tool({
   workflow,
   openHar,
+  active,
 }: {
   workflow: Workflow;
   openHar: () => void;
+  active?: WorkflowSpec;
 }) {
   const [input, setInput] = useState(workflow.presets[0]);
   const [state, setState] = useState<LiveState>({ phase: 'initial' });
@@ -408,9 +412,9 @@ function Tool({
       <div className="tool-footer">
         <button
           className="button primary"
-          onClick={() => download(workflow.spec)}
+          onClick={() => download(active ?? workflow.spec)}
         >
-          <span aria-hidden>↓</span> {exportLabel}
+          <span aria-hidden>↓</span> {active ? `Download ${active.id} (.zip)` : exportLabel}
         </button>
         <small>Typed client · OpenAPI · MCP stdio</small>
       </div>
@@ -419,7 +423,7 @@ function Tool({
 }
 
 const tabs = ['Calls & Graph', 'Generated Code', 'Use my HAR', 'Drift Guard'];
-export function Studio({ workflow }: { workflow: Workflow }) {
+export function Studio({ workflow, active, onActive }: { workflow: Workflow; active?: WorkflowSpec; onActive: (spec?: WorkflowSpec) => void }) {
   const [selected, setSelected] = useState(0);
   const inspector = useRef<HTMLElement>(null);
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -444,7 +448,7 @@ export function Studio({ workflow }: { workflow: Workflow }) {
     <>
       <div className="stage">
         <Recorded workflow={workflow} />
-        <Tool workflow={workflow} openHar={jump} />
+        <Tool key={workflow.spec.id} workflow={workflow} openHar={jump} active={active} />
       </div>
       <section
         className="inspector"
@@ -481,6 +485,10 @@ export function Studio({ workflow }: { workflow: Workflow }) {
           id={`inspector-panel-${selected}`}
           aria-labelledby={`inspector-tab-${selected}`}
         >
+          {active && (selected === 0 || selected === 3) && (
+            <p className="privacy">Preset inspector: {workflow.title}. Your custom workflow is active for Generated Code and downloads; Run live uses only the public preset.</p>
+          )}
+          <div hidden={selected !== 2}><LocalHar active={active} onActive={onActive} /></div>
           {selected === 0 ? (
             <Suspense
               fallback={<p role="status">Inspecting recorded calls…</p>}
@@ -488,9 +496,9 @@ export function Studio({ workflow }: { workflow: Workflow }) {
               <Calls workflow={workflow} />
             </Suspense>
           ) : selected === 1 ? (
-            <Code workflow={workflow} />
+            <Code workflow={workflow} active={active} />
           ) : selected === 2 ? (
-            <LocalHar />
+            null
           ) : (
             <Drift workflow={workflow} />
           )}

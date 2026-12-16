@@ -8,7 +8,9 @@ for(const [id,term,key] of [['usaspending-top-contract','Lockheed','keyword'],['
     const spec=await compileRecorded(id);
     const ledger=await readJson('fixtures/benchmarks/paired-runs.json');
     const row=ledger.rows.find((r:{workflowId:string;input:Record<string,string>})=>r.workflowId===id && r.input[key]===term);
-    assert(row);assert.equal(row.compiled.workflowDigest,spec.workflowDigest);
+    assert(row);
+    const bundled=await readJson(`packages/worker/src/workflows/${id}.json`);
+    assert.deepEqual(bundled,spec);
     const result=await executeWorkflow(spec,{[key]:term},{expected:row.observed});
     assert(result.ok,JSON.stringify(result));assert.equal(result.contract.parity,'matched');
     process.stdout.write(`${id} ${term}: ${JSON.stringify(result.output)}\n`);

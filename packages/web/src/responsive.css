@@ -53,10 +53,24 @@
   .mast-download-label {
     display: none;
   }
+  .mast-inner:has(.mast-download-custom) {
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+  }
+  .mast-download-custom {
+    width: 100%;
+  }
+  .mast-download-custom .mast-download-label {
+    display: inline;
+  }
   .instrument-bar {
     min-height: 53px;
     gap: 4px;
     justify-content: center;
+  }
+  .instrument-bar:has(> .chips) {
+    flex-wrap: wrap;
+    padding-block: 5px;
   }
   .instrument-bar h1 {
     position: absolute;
@@ -179,7 +193,7 @@
     font-size: 9px;
   }
   .value {
-    font-size: 37px;
+    font-size: clamp(24px, 8.7vw, 37px);
     margin-top: 2px;
   }
   .value-label,

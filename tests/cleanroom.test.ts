@@ -37,10 +37,92 @@ async function verifyExport(t: {after(fn:()=>void|Promise<void>):void},spec:Awai
   return dir;
 }
 
-await test('real USAspending ZIP unpacks and independently passes locked installation and contract tests',{timeout:100_000},async t=>{
-  const spec=await compileRecorded('usaspending-top-contract');
-  await verifyExport(t,spec,'ci');
-  process.stdout.write(`real export digest ${spec.workflowDigest}\n`);
+for (const [id, input, search, correct, wrong, output] of [
+  ['usaspending-top-contract', {keyword:'rocket'}, {results:[{generated_internal_id:'contract-123'}]}, {generated_unique_award_id:'contract-123',piid:'X123',base_and_all_options:375}, {generated_unique_award_id:'contract-456',piid:'X456',base_and_all_options:375}, {awardId:'contract-123',piid:'X123',potentialAwardAmount:375}],
+  ['crates-package-detail', {query:'amber'}, {crates:[{id:'pkg-amber'}]}, {crate:{id:'pkg-amber',num_versions:12}}, {crate:{id:'pkg-indigo',num_versions:780}}, {crate:'pkg-amber',versionCount:12}],
+] as const) {
+  await test(`${id} clean-room ZIP: REST and MCP reject same-type wrong records`, {timeout:100_000}, async t => {
+    const spec=await compileRecorded(id);
+    let mismatch=false;
+    const calls: string[]=[];
+    const upstream=await loopback((req,res)=>{
+      const path=new URL(req.url!, 'http://127.0.0.1').pathname;
+      calls.push(path);
+      if (path.endsWith('/spending_by_award/') || path==='/api/v1/crates') return reply(res,search);
+      if (path.endsWith('/contract-123/') || path.endsWith('/pkg-amber')) return reply(res,mismatch ? wrong : correct);
+      res.writeHead(404).end();
+    });
+    t.after(upstream.close);
+    const cwd=await verifyExport(t,spec,'ci');
+    await writeFile(join(cwd,'local-fetch.mjs'), `const original=globalThis.fetch;
+globalThis.fetch=(url,init)=>{ const source=new URL(url); if(source.origin!==${JSON.stringify(spec.steps[0].origin)}) throw new Error('Unexpected upstream'); return original(${JSON.stringify(upstream.origin)}+source.pathname+source.search,init); };
+`);
+    const args=['--import','./local-fetch.mjs','--import','tsx'];
+    const child=spawn(process.execPath,[...args,'src/server.ts'],{cwd,env:{...process.env,PORT:'0',NODE_PATH:''},stdio:['ignore','ignore','pipe']});
+    const exited=once(child,'exit');
+    const lines=createInterface({input:child.stderr});
+    const transport=new StdioClientTransport({command:process.execPath,args:[...args,'src/mcp.ts'],cwd,env:{NODE_PATH:''},stderr:'pipe'});
+    transport.stderr?.on('data',chunk=>process.stderr.write(chunk));
+    const client=new Client({name:'record-verifier',version:'1.0.0'});
+    try {
+      const url=await new Promise<string>((resolve,reject)=>{
+        AbortSignal.timeout(10_000).addEventListener('abort',()=>reject(new Error('REST readiness deadline exceeded')),{once:true});
+        void exited.then(()=>reject(new Error('REST exited before listening')),reject);
+        lines.on('line',line=>{const url=line.match(/http:\/\/127\.0\.0\.1:\d+/);if(url)resolve(url[0]);else process.stderr.write(line+'\n');});
+      });
+      const run=()=>fetch(`${url}/run`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});
+      const health=await fetch(`${url}/health`);
+      assert.deepEqual(await health.json(),{ok:true,workflowDigest:spec.workflowDigest});
+      const valid=await run();
+      assert.equal(valid.status,200);
+      assert.deepEqual(await valid.json(),output);
+      mismatch=true;
+      const bad=await run();
+      assert.equal(bad.status,502);
+      assert.deepEqual(await bad.json(),{ok:false,error:'RECORD_MISMATCH'});
+      await client.connect(transport,{timeout:10_000});
+      const tools=await client.listTools();
+      assert.deepEqual(tools.tools.map(tool=>tool.name),[spec.toolName]);
+      mismatch=false;
+      const invoke=()=>client.callTool({name:spec.toolName,arguments:input});
+      assert.deepEqual((await invoke()).structuredContent,output);
+      mismatch=true;
+      const failure=await invoke();
+      assert.equal(failure.isError,true);
+      assert.deepEqual(failure.content,[{type:'text',text:'RECORD_MISMATCH'}]);
+      assert.equal(calls.length,8);
+      process.stdout.write(`${id} REST /run: 200 + 502 RECORD_MISMATCH; MCP listTools: ${spec.toolName}, correct output + isError RECORD_MISMATCH\n`);
+    } finally {
+      try { await client.close(); } finally {
+        child.kill('SIGTERM');
+        const [code,signal]=await exited;
+        lines.close();
+        assert.equal(code,0);
+        assert.equal(signal,null);
+      }
+    }
+  });
+}
+
+await test('freight ZIP detects a swapped or coalesced request slot independently of the step template', {timeout:100_000}, async t=>{
+  const first=JSON.parse(await readFile('fixtures/har/review/freightA.har','utf8'));
+  const second=JSON.parse(await readFile('fixtures/har/review/freightB.har','utf8'));
+  const result=await compileHar(first,{outputs:{miles:{path:['miles']}},reviewConstants:true},second);
+  assert(result.ok,JSON.stringify(result));
+  assert.deepEqual(result.spec.requestInputs,[{step:0,position:['query',0],name:'station_1',captureGroup:0},{step:0,position:['query',1],name:'station_2',captureGroup:1}]);
+  const cwd=await verifyExport(t,result.spec,'ci');
+  const spec=structuredClone(result.spec);
+  spec.steps[0].query[1][1]=spec.steps[0].query[0][1];
+  spec.workflowDigest=await workflowDigest(spec);
+  await writeFile(join(cwd,'workflow.spec.json'),JSON.stringify(spec));
+  const env={...process.env,NODE_PATH:''};
+  delete (env as NodeJS.ProcessEnv).NODE_TEST_CONTEXT;
+  await assert.rejects(exec('npm',['test'],{cwd,env,timeout:15_000}), error=>{
+    assert(error instanceof Error && 'stdout' in error);
+    assert.match(String(error.stdout),/Expected values to be strictly deep-equal/);
+    assert.match(String(error.stdout),/capture-1-2/);
+    return true;
+  });
 });
 
 await test('fresh ZIP install, generated REST and independent SDK stdio round trip',{timeout:100_000},async t=>{

@@ -44,7 +44,23 @@
         "id"
       ],
       "selectIndex": 0,
-      "sortRule": "First result in upstream relevance order."
+      "sortRule": "First result in upstream relevance order.",
+      "pairedSourceEntry": 0
+    }
+  ],
+  "identityChecks": [
+    {
+      "entry": 1,
+      "sourceEntry": 0,
+      "sourcePath": [
+        "crates",
+        0,
+        "id"
+      ],
+      "responsePath": [
+        "crate",
+        "id"
+      ]
     }
   ]
 }

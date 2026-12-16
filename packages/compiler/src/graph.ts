@@ -2,7 +2,7 @@ import { parseHar } from './har-parser.js';
 import type { Parsed } from './har-parser.js';
 import { credentialFragments, identifier, privateField, safePath, sensitive } from './redactor.js';
 import { at, canonical, inferSchema, workflowDigest } from './schema.js';
-import type { Binding, CandidateBinding, CompileRefusal, CompileResult, HarArchive, Json, OutputSelection, Path, Position, Selection, Step, Template, WorkflowSpec } from './types.js';
+import type { Binding, CandidateBinding, CompileRefusal, CompileResult, HarArchive, IdentityCheck, Json, OutputSelection, Path, Position, RequestInput, Selection, Step, Template, WorkflowSpec } from './types.js';
 
 class Refused extends Error {
   constructor(readonly refusal: CompileRefusal) { super(refusal.code); }
@@ -20,6 +20,8 @@ function leaves(value: Json | undefined, path: Path = [], out: [Path, Json][] = 
 }
 const segments = (p: Parsed) => p.url.pathname.slice(1).split('/').map(decodeURIComponent);
 const query = (p: Parsed) => [...p.url.searchParams];
+const signature = (p: Parsed) => canonical([p.entry.request.method.toUpperCase(), p.url.origin, segments(p), query(p), p.body ?? null]);
+const continuation = (key: unknown) => typeof key === 'string' && /^(?:next[_-]?)?(?:cursor|page[_-]?token)$/i.test(key);
 const positions = (p: Parsed): [Position, Json][] => [
   ...segments(p).map((v,i): [Position, Json] => [['path',i],v]),
   ...query(p).map(([,v],i): [Position, Json] => [['query',i],v]),
@@ -81,7 +83,9 @@ export async function compileHar(archive: HarArchive, selection: Selection, pair
     const target = anchor(all, selection.targetEntry);
     const pairTarget = second ? anchor(second, selection.pairedTargetEntry) : undefined;
     const steps: Step[] = [];
-    const inputs = new Set<string>();
+    const inputSlots: { step: number; position: Position; base: string; explicit: boolean; observed: string; template: ['bind', { kind: 'input'; name: string }] }[] = [];
+    const identityChecks: IdentityCheck[] = [];
+    const unusedChecks = new Set(selection.identityChecks ?? []);
     const compiled = new Map<number, { index: number; pair?: number }>();
     const unusedInputs = new Set(selection.inputs ?? []);
     const unusedSelections = new Set(selection.selections ?? []);
@@ -96,7 +100,7 @@ export async function compileHar(archive: HarArchive, selection: Selection, pair
       }
       if (p.auth || q?.auth) refuse('AUTH_REQUIRED', 'A retained request uses authentication or session state.');
       if (p.missing || q?.missing) refuse('MISSING_BODIES', 'A retained request has no embedded JSON. Re-record with response content included.');
-      if ([p, ...(q ? [q] : [])].some(r => r.entry.response.status < 200 || r.entry.response.status >= 300)) refuse('NO_MATCHING_OUTPUT', 'A retained request did not succeed.');
+      if ([p, ...(q ? [q] : [])].some(r => r.entry.response.status !== 200)) refuse('NO_MATCHING_OUTPUT', 'A retained request did not succeed.');
       const method = p.entry.request.method.toUpperCase();
       if ((method !== 'GET' && method !== 'POST') || (method === 'POST' && (!selection.readonlyPostEntries?.includes(p.index) || p.body === undefined)) || p.invalidBody || q?.invalidBody || (method === 'GET' && p.body !== undefined))
         refuse('UNSUPPORTED_MUTATION', 'Only GET and explicitly confirmed read-only JSON POST requests are supported.');
@@ -108,6 +112,8 @@ export async function compileHar(archive: HarArchive, selection: Selection, pair
       const pairPrior = q && second ? second.filter(r => eligible(r) && causal(r,q)) : [];
       const sourceLeaves = prior.map(r => [r, leaves(r.response).filter(([path,v]) => safePath(path) && identity(v))] as const);
       const mapped = new Map<string, Template>();
+      const pending: Omit<(typeof inputSlots)[number], 'step'>[] = [];
+      const links: { sourceEntry: number; step: number; sourcePath: Path; value: Json; pairedValue?: Json; pagination: boolean }[] = [];
       for (const [pos,value] of positions(p)) {
         const key = canonical(pos);
         const pairedValue = pairPositions?.get(key);
@@ -116,47 +122,128 @@ export async function compileHar(archive: HarArchive, selection: Selection, pair
         const select = selection.selections?.filter(i => i.targetEntry === p.index && same(i.position,pos)) ?? [];
         let bound: Binding | undefined;
         if (select.some(s=>all[s.sourceEntry]?.missing)) refuse('MISSING_BODIES','The confirmed predecessor has no embedded JSON. Re-record with response content included.');
-        if (!explicit.length && identity(value) && (!q || pairedValue !== value || select.length)) {
+        const requestKey = pos[0] === 'query' ? query(p)[pos[1]][0] : pos[0] === 'body' ? pos.at(-1) : undefined;
+        const pagination = continuation(requestKey);
+        if (pagination && !selection.confirmPagination) refuse('UNCONFIRMED_PAGINATION', 'Confirm this captured continuation as a fixed step chain, not automatic pagination.');
+        if (identity(value)) {
+          const missing = prior.find(r => r.url.origin === p.url.origin && r.missing);
+          const pairedMissing = pairPrior.find(r => r.url.origin === q?.url.origin && r.missing);
+          const resemblesLookup = pos[0] === 'query' || (pos[0] === 'path' && pos[1] === segments(p).findLastIndex(Boolean));
+          if (resemblesLookup && (missing || pairedMissing)) {
+            const row = missing ?? pairedMissing!;
+            refuse('MISSING_BODIES', `${missing ? 'Primary' : 'Paired'} entry ${row.index + 1} (${row.diagnostic.method} ${row.url.origin}) may supply the lookup ID, but has no embedded JSON. Re-record with response content included.`);
+          }
+        }
+        if (!explicit.length && identity(value)) {
+          const seen = new Set<string>();
           const offers = sourceLeaves.flatMap(([r,items]) => items.flatMap(([path,v]) => {
             if (value !== v) return [];
             const pairs = q ? pairPrior.filter(other => comparable(r,other) && at(other.response,path) === pairedValue && identity(pairedValue!)) : [undefined];
             const row = arrayIndex(path);
-            return pairs.map(other => ({ other, candidate: { targetEntry: p.index, position: pos, sourceEntry: r.index, sourcePath: path, ...(row === undefined ? {} : { selectIndex: row }) } }));
+            return pairs.flatMap(other => {
+              const offerKey = canonical([signature(r), other ? signature(other) : null, path]);
+              if (seen.has(offerKey)) return [];
+              seen.add(offerKey);
+              const candidate: CandidateBinding = { targetEntry: p.index, position: pos, sourceEntry: r.index, ...(other ? { pairedSourceEntry: other.index } : {}), sourcePath: path, ...(row === undefined ? {} : { selectIndex: row }) };
+              return [{ other, candidate }];
+            });
           }));
-          const choices = select.length ? offers.filter(({candidate: c}) => select.some(s => c.sourceEntry === s.sourceEntry && same(c.sourcePath,s.sourcePath) && c.selectIndex === s.selectIndex && (c.selectIndex === undefined || Boolean(s.sortRule?.trim())))) : offers;
-          if ((offers.length > 1 || offers.some(o => o.candidate.selectIndex !== undefined) || select.length) && (choices.length !== 1 || select.length !== 1))
-            refuse('AMBIGUOUS_BINDING', 'Confirm a source field and, for array rows, its index and ordering rule.', offers.map(o=>o.candidate));
-          if (choices.length === 1) {
-            const {candidate,other} = choices[0];
-            if (select[0]) unusedSelections.delete(select[0]);
-            bound = { kind: 'step', step: compile(all[candidate.sourceEntry],other), path: candidate.sourcePath, ...(candidate.selectIndex === undefined ? {} : {selectIndex:candidate.selectIndex,sortRule:select[0].sortRule}) };
+          if (q && value === pairedValue && !select.length && offers.some(({ candidate, other }) =>
+            candidate.selectIndex !== undefined || signature(all[candidate.sourceEntry]) !== signature(other!)))
+            refuse('UNCHANGED_LINK_VALUE', 'The paired captures selected the same linked item. Re-record with a search that selects a different item.');
+          const choices = select.length ? offers.filter(({candidate: c}) => select.some(s => c.sourceEntry === s.sourceEntry && (s.pairedSourceEntry === undefined || c.pairedSourceEntry === s.pairedSourceEntry) && same(c.sourcePath,s.sourcePath) && c.selectIndex === s.selectIndex && (c.selectIndex === undefined || Boolean(s.sortRule?.trim())))) : offers;
+          if (!(q && value === pairedValue && !select.length)) {
+            if ((offers.length > 1 || offers.some(o => o.candidate.selectIndex !== undefined) || select.length) && (choices.length !== 1 || select.length !== 1))
+              refuse('AMBIGUOUS_BINDING', 'Confirm a source field and, for array rows, its index and ordering rule. If no choices remain, re-record the chain.', offers.map(o=>o.candidate));
+            if (choices.length === 1) {
+              const {candidate,other} = choices[0];
+              const followsPage = pagination || continuation(candidate.sourcePath.at(-1));
+              if (followsPage && !selection.confirmPagination) refuse('UNCONFIRMED_PAGINATION', 'Confirm this captured continuation as a fixed step chain, not automatic pagination.');
+              if (select[0]) unusedSelections.delete(select[0]);
+              const sourceStep = compile(all[candidate.sourceEntry],other);
+              links.push({ sourceEntry: candidate.sourceEntry, step: sourceStep, sourcePath: candidate.sourcePath, value, pairedValue, pagination: followsPage });
+              bound = { kind: 'step', step: sourceStep, path: candidate.sourcePath, ...(candidate.selectIndex === undefined ? {} : {selectIndex:candidate.selectIndex,sortRule:select[0].sortRule}) };
+            }
           }
         }
         if (!bound && (explicit.length || (q && !same(value,pairedValue)))) {
-          if (!explicit.length && (pos[0] === 'path' || prior.some(r => r.missing))) {
-            if (prior.some(r => r.missing)) refuse('MISSING_BODIES', 'A possible predecessor is missing its JSON; re-record with content included.');
-            refuse('AMBIGUOUS_BINDING', 'A changing path segment requires an explicit input or verified predecessor.');
-          }
+          if (!explicit.length && pos[0] === 'path') refuse('AMBIGUOUS_BINDING', 'A changing path segment requires an explicit input or verified predecessor.');
           const name = explicit[0]?.name ?? (pos[0] === 'query' ? query(p)[pos[1]][0] : [...pos].reverse().find(k => typeof k === 'string' && k !== 'body') ?? '');
-          if (!identifier(String(name)) || privateField(String(name)) || typeof value !== 'string' || (q && typeof pairedValue !== 'string')) refuse('INVALID_CAPTURE', 'Only explicitly named, non-sensitive string inputs are supported.');
+          if (!identifier(name) || privateField(name) || typeof value !== 'string' || (q && typeof pairedValue !== 'string')) refuse('INVALID_CAPTURE', 'Only named, non-sensitive string inputs are supported.');
           if (explicit[0]) unusedInputs.delete(explicit[0]);
-          inputs.add(String(name)); bound = { kind: 'input', name: String(name) };
+          const template: (typeof inputSlots)[number]['template'] = ['bind', { kind: 'input', name }];
+          pending.push({ position: pos, base: name, explicit: Boolean(explicit[0]), observed: canonical([value, pairedValue ?? null]), template });
+          mapped.set(key, template);
+          continue;
         }
         mapped.set(key,bound ? ['bind',bound] : ['value',value]);
       }
       if (query(p).some(([name]) => !safePath([name])) || leaves(p.body).some(([path]) => !safePath(path))) refuse('INVALID_CAPTURE', 'The request contains unsafe field names.');
       const buildBody = (v: Json, path: Path): Template => Array.isArray(v) ? ['array',v.map((part,i)=>buildBody(part,[...path,i]))] : v !== null && typeof v === 'object' ? ['object',Object.entries(v).map(([k,part]): [string,Template]=>[k,buildBody(part,[...path,k])])] : mapped.get(canonical(['body',...path]))!;
       const index = steps.push({ origin: p.url.origin, method, path: segments(p).map((_,i)=>mapped.get(canonical(['path',i]))!), query: query(p).map(([k],i)=>[k,mapped.get(canonical(['query',i]))!]), ...(p.body === undefined ? {} : {body:buildBody(p.body,[])}) }) - 1;
+      for (const slot of pending) inputSlots.push({ ...slot, step: index });
+      const declared = selection.identityChecks?.filter(check => check.entry === p.index);
+      for (const link of links) {
+        const checks = declared?.filter(check => check.sourceEntry === link.sourceEntry && same(check.sourcePath, link.sourcePath));
+        const observed = (path: Path) => safePath(path) && at(p.response, path) === link.value && (!q || at(q.response, path) === link.pairedValue);
+        if (checks?.some(check => !observed(check.responsePath))) refuse('INVALID_CAPTURE', 'The declared record identity does not match the captured responses.');
+        for (const check of checks ?? []) unusedChecks.delete(check);
+        const fields = declared?.length ? (checks ?? []).map(check => check.responsePath) : link.pagination ? [] : leaves(p.response).map(([path]) => path).filter(observed);
+        for (const responsePath of fields) {
+          const check = { step: index, sourceStep: link.step, sourcePath: link.sourcePath, responsePath };
+          if (!identityChecks.some(existing => same(existing, check))) identityChecks.push(check);
+        }
+      }
       p.diagnostic.included = true; if (q) q.diagnostic.included = true;
       compiled.set(p.index,{index,pair:q?.index});
       return index;
     }
     compile(target,pairTarget);
+    if (unusedChecks.size) refuse('INVALID_CAPTURE', 'A declared identity check does not reference a retained predecessor binding.');
+    const byBase = new Map<string, Set<string>>();
+    const usedNames = new Map<string, string>();
+    for (const slot of inputSlots) {
+      if (!slot.explicit) {
+        const observed = byBase.get(slot.base) ?? new Set<string>();
+        observed.add(slot.observed);
+        byBase.set(slot.base, observed);
+      } else {
+        if (usedNames.has(slot.base) && usedNames.get(slot.base) !== slot.observed)
+          refuse('AMBIGUOUS_BINDING', 'Distinct observed request values must use different input names.');
+        usedNames.set(slot.base, slot.observed);
+      }
+    }
+    const inferred = new Map<string, string>();
+    const observedGroups = new Map<string, number>();
+    const requestInputs: RequestInput[] = inputSlots.map(slot => {
+      const key = canonical([slot.base, slot.observed]);
+      let original = slot.explicit ? slot.base : inferred.get(key);
+      if (original === undefined) {
+        original = slot.base;
+        if (byBase.get(slot.base)!.size > 1 || (usedNames.has(original) && usedNames.get(original) !== slot.observed)) {
+          let suffix = 1;
+          do { original = `${slot.base.slice(0, 54)}_${suffix++}`; } while (usedNames.has(original) || byBase.has(original));
+        }
+        usedNames.set(original, slot.observed);
+        inferred.set(key, original);
+      }
+      const name = selection.inputNames && Object.hasOwn(selection.inputNames, original) ? selection.inputNames[original] : original;
+      if (!identifier(name) || privateField(name)) refuse('INVALID_CAPTURE', 'Input names must be safe identifiers.');
+      slot.template[1].name = name;
+      if (!observedGroups.has(slot.observed)) observedGroups.set(slot.observed, observedGroups.size);
+      return { step: slot.step, position: slot.position, name, captureGroup: observedGroups.get(slot.observed)! };
+    });
+    const renamed = new Map<string, string>();
+    for (const [i, slot] of inputSlots.entries()) {
+      const name = requestInputs[i].name;
+      if (renamed.has(name) && (!second || renamed.get(name) !== slot.observed)) refuse('AMBIGUOUS_BINDING', 'Distinct observed request values must use different input names.');
+      renamed.set(name, slot.observed);
+    }
     if (unusedInputs.size || unusedSelections.size) refuse('AMBIGUOUS_BINDING', 'At least one supplied binding did not match the retained graph.');
     const samples = [target,...(pairTarget ? [pairTarget] : [])].map(p=>Object.fromEntries(outputEntries.map(([name,s])=>[name,selectedValue(p.response,s)!])));
     if (samples.some(sample=>Object.values(sample).some(v=>v !== null && typeof v === 'object'))) refuse('NO_MATCHING_OUTPUT','Project scalar fields or array lengths instead of raw response subtree data.');
     if (!selection.reviewConstants) refuse('REVIEW_REQUIRED','Review and confirm retained request constants before export.');
-    const definition = {version:1 as const,id,toolName,steps,inputs:[...inputs].sort(),outputs:Object.fromEntries(outputEntries.map(([k,s])=>[k,{path:s.path,...(s.transform ? {transform:s.transform} : {})}])),outputSchema:{$schema:'https://json-schema.org/draft/2020-12/schema',...inferSchema(samples),additionalProperties:false as const},minSpacingMs:spacing};
+    const definition = {version:1 as const,id,toolName,steps,inputs:[...renamed.keys()].sort(),...(requestInputs.length ? {requestInputs} : {}),...(identityChecks.length ? {identityChecks} : {}),outputs:Object.fromEntries(outputEntries.map(([k,s])=>[k,{path:s.path,...(s.transform ? {transform:s.transform} : {})}])),outputSchema:{$schema:'https://json-schema.org/draft/2020-12/schema',...inferSchema(samples),additionalProperties:false as const},minSpacingMs:spacing};
     const persisted=canonical(definition);
     if ([...credentials].some(value=>persisted.includes(value) || persisted.includes(JSON.stringify(value).slice(1,-1)))) refuse('AUTH_REQUIRED','A retained definition value overlaps captured credentials. Remove sensitive capture material and re-record.');
     const spec: WorkflowSpec = {...definition,workflowDigest:await workflowDigest(definition)};

@@ -16,9 +16,9 @@ const modulePath =
   );
 const { chromium } = await import(pathToFileURL(modulePath).href);
 const expectedZip =
-  'd33c6f51bfee536465d8e7aeab7e6dc93085cb796b433c547e05fedd27fb205e';
+  '443f9b53b769aff76f1721bb50aa1cd86ec10ceef4dd92c56a586d14ae00df0b';
 const expectedCratesZip =
-  'a58a7e11e7d4370af6aeff6c4f8fe3cfd9a294bc2ac2a919fd74e41d3a5a419c';
+  'b4ccf6ed4ee4a7668e2c76e77c5e30004a61fa05572456cac3134632ceb93bda';
 const id = 'usaspending-top-contract';
 const award = 'CONT_AWD_NNK17MA01T_8000_NNK14MA74C_8000';
 const hash = (bytes: Buffer) =>
@@ -52,8 +52,8 @@ try {
     serviceWorkers: 'block',
   });
   const desktop = await context.newPage();
-  const mobile = await context.newPage({});
-  await mobile.setViewportSize({ width: 390, height: 844 });
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, serviceWorkers: 'block' });
+  const mobile = await phone.newPage();
   for (const page of [desktop, mobile]) {
     page.on('console', (message: { type(): string; text(): string }) => {
       if (message.type() === 'error') errors.push(message.text());
@@ -218,7 +218,7 @@ try {
     await local
       .getByRole('button', { name: /Compile crates.io captures locally/ })
       .click();
-    await local.getByText('sha256:6bf63247…').waitFor();
+    await local.getByText('sha256:777bd2f6…').waitFor();
     assert.equal(
       hash(
         await grab(
@@ -289,16 +289,60 @@ try {
       local.getByRole('button', { name: 'Download REST + MCP (.zip)' }),
       'imported.zip',
     );
+    const header = desktop.locator('header').getByRole('button', { name: 'Download compiled-workflow (.zip)' });
+    assert.deepEqual(await grab(desktop, header, 'header-import.zip'), await readFile(join(proof, 'imported.zip')));
+    for (const name of ['Calls & Graph', 'Drift Guard', 'Generated Code']) await tab(desktop, name);
+    const generated = desktop.getByRole('tabpanel');
+    await generated.getByRole('button', { name: 'workflow.spec.json' }).click();
+    const exportedSpec = execFileSync('unzip', ['-p', join(proof, 'header-import.zip'), 'workflow.spec.json'], { encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(await generated.locator('.snippet pre code').first().textContent()), JSON.parse(exportedSpec));
+    await tab(desktop, 'Use my HAR');
+    assert(await approval.isChecked());
+    await desktop.getByRole('button', { name: 'Back to preset' }).click();
+    assert.equal(await header.count(), 0);
+    const picker = local.locator('input[type=file]').first();
+    const preview = local.getByRole('button', { name: 'Preview retained constants' });
+    const choose = (name: string) => local.getByRole('checkbox', { name, exact: true }).check();
+    await picker.setInputFiles(['fixtures/har/review/freightA.har', 'fixtures/har/review/freightB.har']);
+    await choose('miles');
+    await preview.click();
+    await local.getByText('Detected parameters: station_1, station_2').waitFor();
+    await local.getByRole('textbox', { name: 'Rename station_1' }).fill('from');
+    await local.getByRole('textbox', { name: 'Rename station_2' }).fill('to');
+    await local.getByRole('button', { name: 'Apply parameter names' }).click();
+    await local.getByText('Detected parameters: from, to').waitFor();
+    await picker.setInputFiles(['fixtures/har/review/dupa.har', 'fixtures/har/review/dupb.har']);
+    await choose('stock');
+    await preview.click();
+    const offer = local.getByRole('button', { name: /hits\[0\]\.sku/ });
+    await offer.waitFor();
+    assert.equal(await offer.count(), 1);
+    await offer.click();
+    await approval.check();
+    await local.getByText('2 retained calls', { exact: false }).waitFor();
+    await picker.setInputFiles(['fixtures/har/crates-package-detail-serde.har', 'fixtures/har/crates-package-detail-tokio.har']);
+    await choose('crate.id');
+    await choose('crate.num_versions');
+    await preview.click();
+    await local.getByRole('button', { name: /crates\[0\]\.id/ }).click();
+    await local.getByText('crates.io: requests are paced at least 1,100 ms apart', { exact: false }).waitFor();
+    await approval.check();
+    await grab(desktop, header, 'manual-crates.zip');
+    const paced = JSON.parse(execFileSync('unzip', ['-p', join(proof, 'manual-crates.zip'), 'workflow.spec.json'], {encoding:'utf8'}));
+    assert.equal(paced.minSpacingMs, 1100);
+    assert.deepEqual(paced.identityChecks.map((check: {responsePath:string[]}) => check.responsePath), [['crate', 'id']]);
+    await desktop.getByRole('button', { name: 'Back to preset' }).click();
     await fits(desktop);
   } finally {
     await desktop.unroute('**/*', block);
   }
   assert.deepEqual(network, []);
+  process.stdout.write('Custom import: draft persisted across inspector tabs, generated spec matched header ZIP, freight names renamed, duplicate search resolved, manual crates ZIP paced at 1100 ms\n');
   const drift = await tab(desktop, 'Drift Guard');
   for (const [label, expected] of [
     ['Type changed (string instead of number)', 'TYPE_MISMATCH'],
     ['Unexpected null value', 'NULL_NOT_ALLOWED'],
-    ['Benign new upstream field added', 'ADDED_OPTIONAL_FIELD'],
+    ['Benign addition · projected-output contract check', 'ADDED_OPTIONAL_FIELD'],
     ['Valid live shape', 'Contract satisfied'],
     ['Missing base_and_all_options', 'MISSING_REQUIRED_FIELD'],
   ]) {
@@ -331,6 +375,22 @@ try {
   await shot(desktop, '06-desktop-results-1440.png');
   await initial(mobile, '07-mobile-initial-390.png');
   await live(mobile, '08-mobile-live-spacex-390.png');
+  const phoneTool = mobile.getByRole('region', { name: 'Callable tool' });
+  for (const [query, amount] of [['Boeing', '$33,124,974,951.39'], ['Lockheed', '$48,204,417,151.89']]) {
+    await phoneTool.getByRole('textbox', { name: 'keyword' }).fill(query);
+    await phoneTool.getByRole('button', { name: 'Run live' }).click();
+    const dollars = phoneTool.getByText(amount, { exact: true });
+    await dollars.waitFor();
+    await mobile.evaluate(() => document.fonts.ready.then(() => undefined));
+    assert.equal(await dollars.evaluate((element: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    }), 1);
+    await fits(mobile);
+    if (query === 'Boeing') await shot(mobile, '09-mobile-boeing-390.png');
+    process.stdout.write(`${query} 390px: ${amount}, one text line, no horizontal overflow\n`);
+  }
   await mobile.goto(`${target}/results`);
   await fits(mobile);
   assert.deepEqual(errors, []);
@@ -421,7 +481,7 @@ try {
     'Separate simulated controls: unknown input, browser mismatch, 429, 502, offline retry and error-state export passed\n',
   );
   process.stdout.write(
-    `Chromium ${browser.version()}: 0 console/page errors, 0 horizontal overflow, 0 HAR network requests, 5 browser downloads; USAspending browser = CLI SHA-256 ${expectedZip}\n`,
+    `Chromium ${browser.version()}: 0 console/page errors, 0 horizontal overflow, 0 HAR network requests, browser downloads checked; USAspending browser = CLI SHA-256 ${expectedZip}\n`,
   );
 } finally {
   await browser?.close();

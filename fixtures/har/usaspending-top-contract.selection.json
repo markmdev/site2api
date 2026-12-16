@@ -51,7 +51,22 @@
         "generated_internal_id"
       ],
       "selectIndex": 0,
-      "sortRule": "First contract by Award Amount descending, as shown in search."
+      "sortRule": "First contract by Award Amount descending, as shown in search.",
+      "pairedSourceEntry": 0
+    }
+  ],
+  "identityChecks": [
+    {
+      "entry": 1,
+      "sourceEntry": 0,
+      "sourcePath": [
+        "results",
+        0,
+        "generated_internal_id"
+      ],
+      "responsePath": [
+        "generated_unique_award_id"
+      ]
     }
   ]
 }

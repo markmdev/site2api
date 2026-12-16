@@ -99,6 +99,32 @@
   "inputs": [
     "query"
   ],
+  "requestInputs": [
+    {
+      "step": 0,
+      "position": [
+        "query",
+        3
+      ],
+      "name": "query",
+      "captureGroup": 0
+    }
+  ],
+  "identityChecks": [
+    {
+      "step": 1,
+      "sourceStep": 0,
+      "sourcePath": [
+        "crates",
+        0,
+        "id"
+      ],
+      "responsePath": [
+        "crate",
+        "id"
+      ]
+    }
+  ],
   "outputs": {
     "crate": {
       "path": [
@@ -131,5 +157,5 @@
     "additionalProperties": false
   },
   "minSpacingMs": 1100,
-  "workflowDigest": "6bf63247a70d6dddd0e7b3d48c1a7a5065b5d15b33acffc5b802e0e34781a3c3"
+  "workflowDigest": "777bd2f611c5b943e6c524384d6fcd0d1c43c8f3ad08038a40b3a340761ff088"
 }

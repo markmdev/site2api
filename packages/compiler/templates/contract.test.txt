@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { executeWorkflow } from './executor.js';
-import { workflowDigest } from './schema.js';
+import { at, workflowDigest } from './schema.js';
 import { spec } from './client.js';
 import type { Json, Path, Schema, Template } from './types.js';
 
@@ -21,12 +21,12 @@ function put(root: Json, path: Path, value: Json): Json {
 function example(s: Schema, i: number): Json {
   switch((s.anyOf?.[0]??s).type) { case 'string': return `demo-${i}`; case 'number': return i; case 'boolean': return Boolean(i%2); case 'null': return null; default: throw new Error('Expected scalar projection'); }
 }
-function render(t: Template,input: Record<string,string>,index: number): Json {
+function render(t: Template,payloads: Json[]): Json {
   switch(t[0]) {
     case 'value': return t[1];
-    case 'array': return t[1].map(v=>render(v,input,index));
-    case 'object': return Object.fromEntries(t[1].map(([k,v])=>[k,render(v,input,index)]));
-    case 'bind': return t[1].kind==='input' ? input[t[1].name] : `mock-${index}-${t[1].step}`;
+    case 'array': return t[1].map(v=>render(v,payloads));
+    case 'object': return Object.fromEntries(t[1].map(([k,v])=>[k,render(v,payloads)]));
+    case 'bind': return t[1].kind==='input' ? null : at(payloads[t[1].step],t[1].path)!;
   }
 }
 function links(t: Template): [number,Path][] {
@@ -38,25 +38,37 @@ function links(t: Template): [number,Path][] {
   }
 }
 
-test('digest covers the exact exported workflow definition',async()=>assert.equal(await workflowDigest(spec),spec.workflowDigest));
+await test('digest covers the exact exported workflow definition',async()=>assert.equal(await workflowDigest(spec),spec.workflowDigest));
 
-test('generated contract over loopback: varied inputs and IDs, bad input and breaking drift',async t=>{
+await test('generated contract over loopback: varied inputs and IDs, bad input and breaking drift',async t=>{
   let cursor=0, calls=0, mode='valid', trial=1;
   let input: Record<string,string>={};
   let payloads: Json[]=[];
   let expected: Json={};
   let mockFailure: unknown;
+  const observed = new Map<string,number>();
+  for (const {name,captureGroup} of spec.requestInputs ?? []) {
+    if (observed.has(name)) assert.equal(observed.get(name),captureGroup,`Distinct captured values share input ${name}`);
+    observed.set(name,captureGroup);
+  }
+  const capturedValue = (group: number) => `capture-${group}-${trial}`;
   const server=createServer(async (req,res)=>{
     try {
       const n=cursor++; calls++;
       const step=spec.steps[n];
       assert.equal(req.method,step.method);
       const url=new URL(req.url!,'http://127.0.0.1');
-      assert.deepEqual(url.pathname.slice(1).split('/').map(decodeURIComponent),step.path.map(v=>render(v,input,trial)));
-      assert.deepEqual([...url.searchParams],step.query.map(([k,v])=>[k,String(render(v,input,trial))]));
+      let request: Json = { path: step.path.map(v=>render(v,payloads)), query: step.query.map(([k,v])=>[k,render(v,payloads)]), ...(step.body ? {body:render(step.body,payloads)} : {}) };
+      for (const slot of spec.requestInputs ?? []) if (slot.step === n) {
+        const position = slot.position[0] === 'query' ? [...slot.position,1] : slot.position;
+        request = put(request,position,trial===2 ? capturedValue(slot.captureGroup) : input[slot.name]);
+      }
+      assert.deepEqual(url.pathname.slice(1).split('/').map(decodeURIComponent),at(request,['path']));
+      const pairs = at(request,['query']) as [string,Json][];
+      assert.deepEqual([...url.searchParams],pairs.map(([k,v])=>[k,String(v)]));
       const parts: Buffer[]=[];
       for await (const part of req) parts.push(Buffer.from(part));
-      if (step.body) assert.deepEqual(JSON.parse(Buffer.concat(parts).toString()),render(step.body,input,trial));
+      if (step.body) assert.deepEqual(JSON.parse(Buffer.concat(parts).toString()),at(request,['body']));
       else assert.equal(parts.length,0);
       res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify(payloads[n]));
     } catch (error) { mockFailure=error; res.writeHead(500).end(); }
@@ -68,9 +80,13 @@ test('generated contract over loopback: varied inputs and IDs, bad input and bre
   assert(address && typeof address!=='string');
   const local={...spec,minSpacingMs:0,steps:spec.steps.map(s=>({...s,origin:`http://127.0.0.1:${address.port}`}))};
   const outputEntries=Object.entries(spec.outputs);
-  for (const scenario of ['valid','valid','missing','mistyped']) {
+  const checks=spec.identityChecks ?? [];
+  const last=spec.steps.length-1;
+  const driftField=outputEntries.find(([_,s])=>!checks.some(c=>c.step===last && JSON.stringify(c.responsePath)===JSON.stringify(s.path)))?.[0] ?? outputEntries[0][0];
+  const identityDrift=checks.some(c=>c.step===last && JSON.stringify(c.responsePath)===JSON.stringify(spec.outputs[driftField].path));
+  for (const scenario of ['valid','valid','missing','mistyped',...(checks.length?['wrong-record']:[])]) {
     mode=scenario; cursor=0; trial++;
-    input=Object.fromEntries(spec.inputs.map(k=>[k,`${k}-${trial}`]));
+    input=Object.fromEntries(spec.inputs.map(k=>[k,trial===2 && observed.has(k) ? capturedValue(observed.get(k)!) : `${k}-${trial}`]));
     expected=Object.fromEntries(outputEntries.map(([k,s])=>[k,s.transform==='length' ? trial : example(spec.outputSchema.properties![k],trial)]));
     payloads=spec.steps.map(()=>null);
     for (const step of spec.steps) for (const [from,path] of [...step.path,...step.query.map(([,v])=>v),...(step.body?[step.body]:[])].flatMap(links)) {
@@ -82,16 +98,24 @@ test('generated contract over loopback: varied inputs and IDs, bad input and bre
       }
       payloads[from]=put(payloads[from],path,`mock-${trial}-${from}`);
     }
-    payloads[spec.steps.length-1]=outputEntries.reduce<Json>((obj,[k,s],i)=>{
-      if (i===0 && mode==='missing') return obj;
-      if (i===0 && mode==='mistyped') return put(obj,s.path,{bad:true});
+    payloads[spec.steps.length-1]=outputEntries.reduce<Json>((obj,[k,s])=>{
+      if (k===driftField && mode==='missing') return obj;
+      if (k===driftField && mode==='mistyped') return put(obj,s.path,{bad:true});
       const v=(expected as Record<string,Json>)[k];
       return put(obj,s.path,s.transform==='length' ? Array.from({length:Number(v)},()=>null) : v);
     },{});
+    for (const [i,check] of checks.entries()) {
+      const value=at(payloads[check.sourceStep],check.sourcePath)!;
+      const field=outputEntries.find(([_,s])=>check.step===last && JSON.stringify(s.path)===JSON.stringify(check.responsePath))?.[0];
+      if (field===driftField && (mode==='missing'||mode==='mistyped')) continue;
+      const returned=mode==='wrong-record' && i===checks.length-1 ? 'different-record' : value;
+      payloads[check.step]=put(payloads[check.step],check.responsePath,returned);
+      if (field) (expected as Record<string,Json>)[field]=returned;
+    }
     const result=await executeWorkflow(local,input);
     if (mockFailure) throw mockFailure;
     if (mode==='valid') { assert(result.ok,JSON.stringify(result)); assert.deepEqual(result.output,expected); }
-    else { assert(!result.ok); assert.equal(result.error,'DRIFT'); }
+    else { assert(!result.ok); assert.equal(result.error,mode==='wrong-record'||identityDrift?'RECORD_MISMATCH':'DRIFT'); }
   }
   const before=calls;
   const invalid=await executeWorkflow(local,{...input,unexpected:'no'});

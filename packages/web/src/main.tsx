@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { download, exportLabel, workflows } from './data.js';
+import type { WorkflowSpec } from '@site2api/compiler';
 import { Studio } from './studio.js';
 import { Results } from './results.js';
 import './style.css';
@@ -10,6 +11,9 @@ import './responsive.css';
 
 function App() {
   const [index, setIndex] = useState(0);
+  const [active, setActive] = useState<WorkflowSpec>();
+  const label = active ? `Download ${active.id} (.zip)` : exportLabel;
+  const selectPreset = (next: number) => { setIndex(next); setActive(undefined); };
   const switches = useRef<(HTMLButtonElement | null)[]>([]);
   const workflow = workflows[index];
   const results = location.pathname.replace(/\/$/, '') === '/results';
@@ -17,7 +21,7 @@ function App() {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1 - index;
-    setIndex(next);
+    selectPreset(next);
     switches.current[next]?.focus();
   }
   return (
@@ -41,13 +45,13 @@ function App() {
           </nav>
           {!results && (
             <button
-              className="button primary mast-download"
-              aria-label={exportLabel}
-              title={exportLabel}
-              onClick={() => download(workflow.spec)}
+              className={`button primary mast-download${active ? ' mast-download-custom' : ''}`}
+              aria-label={label}
+              title={label}
+              onClick={() => download(active ?? workflow.spec)}
             >
               <span aria-hidden>↓</span>
-              <span className="mast-download-label">{exportLabel}</span>
+              <span className="mast-download-label">{label}</span>
             </button>
           )}
         </div>
@@ -69,17 +73,19 @@ function App() {
                   ref={(node) => {
                     switches.current[i] = node;
                   }}
-                  aria-pressed={index === i}
+                  aria-pressed={!active && index === i}
                   onKeyDown={switchWorkflow}
-                  onClick={() => setIndex(i)}
+                  onClick={() => selectPreset(i)}
                 >
                   {item.title}
                 </button>
               ))}
             </div>
-            <span className="instrument-id">SPEC / 0{index + 1}</span>
+            {active ? (
+              <div className="chips"><button type="button" onClick={() => setActive(undefined)}>Back to preset</button></div>
+            ) : <span className="instrument-id">SPEC / 0{index + 1}</span>}
           </div>
-          <Studio key={workflow.spec.id} workflow={workflow} />
+          <Studio workflow={workflow} active={active} onActive={setActive} />
         </main>
       )}
       <footer className="frame footer">

@@ -288,6 +288,33 @@
   "inputs": [
     "keyword"
   ],
+  "requestInputs": [
+    {
+      "step": 0,
+      "position": [
+        "body",
+        "filters",
+        "keywords",
+        0
+      ],
+      "name": "keyword",
+      "captureGroup": 0
+    }
+  ],
+  "identityChecks": [
+    {
+      "step": 1,
+      "sourceStep": 0,
+      "sourcePath": [
+        "results",
+        0,
+        "generated_internal_id"
+      ],
+      "responsePath": [
+        "generated_unique_award_id"
+      ]
+    }
+  ],
   "outputs": {
     "awardId": {
       "path": [
@@ -327,5 +354,5 @@
     "additionalProperties": false
   },
   "minSpacingMs": 0,
-  "workflowDigest": "d3e7b952a3d4d78971ef459bf8e04b13d0f791226c4363f21a331185a0ed8a01"
+  "workflowDigest": "000f49f011f8794d9a69a9fb2082e6b5740faaa09f376494ecc04c15e696dcba"
 }

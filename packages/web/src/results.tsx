@@ -17,26 +17,26 @@ const suites = [
   ],
   [
     'Compiler refusals',
-    'MISSING_BODIES · AUTH_REQUIRED · AMBIGUOUS_BINDING · UNSUPPORTED_MUTATION · REVIEW_REQUIRED',
+    '23/23 expected negative cases: 19 original missing/auth/mutation/review/tie/redaction controls, plus distinct values sharing one input name, missing predecessor, unchanged linked ID and unconfirmed pagination.',
   ],
-  ['Runtime refusals', 'INVALID_BINDING · BYTE_LIMIT'],
+  ['Executor & Worker controls', '2/2 executor binding and byte-limit refusals; 15/15 malformed Worker inputs with no upstream request; 5/5 Worker upstream/refusal controls; 6/6 additional scenarios checked through both executor and Worker (wrong award, wrong crate, HTTP 201 and 206 on each step).'],
   [
     'Redaction check',
     '0 synthetic credential/sample marker leaks across compiler JSON, generated files and ZIP. Not a guarantee about all private data.',
   ],
   [
     'Clean-room Node 22',
-    'USAspending: npm ci. Unseen workflow: npm install, POST /run on loopback and an independent MCP SDK stdio call. Both: tsc --noEmit and 2/2 generated tests.',
+    '2/2 preset ZIPs passed install and generated tests. Both then ran REST and independent MCP SDK calls with loopback upstream fixtures, including 4/4 wrong-record refusals across REST and MCP.',
   ],
 ];
 const zips = [
   [
     'USAspending',
-    'd33c6f51bfee536465d8e7aeab7e6dc93085cb796b433c547e05fedd27fb205e',
+    '443f9b53b769aff76f1721bb50aa1cd86ec10ceef4dd92c56a586d14ae00df0b',
   ],
   [
     'crates.io',
-    'a58a7e11e7d4370af6aeff6c4f8fe3cfd9a294bc2ac2a919fd74e41d3a5a419c',
+    'b4ccf6ed4ee4a7668e2c76e77c5e30004a61fa05572456cac3134632ceb93bda',
   ],
 ];
 
@@ -251,6 +251,15 @@ export function Results() {
             </div>
           ))}
         </dl>
+        <h3>Clean-room receipt · Node 22.24.0</h3>
+        <pre className="install-receipt" tabIndex={0}>{`USAspending + crates.io (each in a fresh directory)
+unzip -t workflow.zip       OK, no archive errors
+npm ci                      OK, 104 packages installed
+npm run typecheck           OK, tsc --noEmit
+npm test                    2 passed, 0 failed (per ZIP)
+REST POST /run              200 correct record; 502 RECORD_MISMATCH
+MCP listTools               top_contract / crate_detail
+MCP callTool                correct output; isError on wrong record`}</pre>
       </section>
       <section className="panel ledger-section">
         <div className="section-heading">
