@@ -1,0 +1,50 @@
+{
+  "id": "crates-package-detail",
+  "toolName": "crate_detail",
+  "targetEntry": 1,
+  "pairedTargetEntry": 1,
+  "reviewConstants": true,
+  "inputs": [
+    {
+      "name": "query",
+      "entry": 0,
+      "position": [
+        "query",
+        3
+      ]
+    }
+  ],
+  "readonlyPostEntries": [],
+  "minSpacingMs": 1100,
+  "outputs": {
+    "crate": {
+      "path": [
+        "crate",
+        "id"
+      ]
+    },
+    "versionCount": {
+      "path": [
+        "crate",
+        "num_versions"
+      ]
+    }
+  },
+  "selections": [
+    {
+      "targetEntry": 1,
+      "position": [
+        "path",
+        3
+      ],
+      "sourceEntry": 0,
+      "sourcePath": [
+        "crates",
+        0,
+        "id"
+      ],
+      "selectIndex": 0,
+      "sortRule": "First result in upstream relevance order."
+    }
+  ]
+}
