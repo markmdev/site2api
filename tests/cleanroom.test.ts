@@ -33,7 +33,7 @@ async function verifyExport(t: {after(fn:()=>void|Promise<void>):void},spec:Awai
   assert.equal(exported.workflowDigest,spec.workflowDigest);assert.equal(await workflowDigest(exported),spec.workflowDigest);
   await run('npm',[mode,'--no-audit','--no-fund']);
   await run('npm',['run','typecheck']);
-  const result=await run('npm',['test']);assert.match(result,/# pass 2\b/);
+  const result=await run('npm',['test']);assert.match(result,/(?:#|ℹ) pass 2\b/);
   return dir;
 }
 
